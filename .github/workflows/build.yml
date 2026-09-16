@@ -1,0 +1,119 @@
+name: Build Track-360
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+# Cancel an older in-progress run on the same branch/tag when a new one starts.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+# Needed so electron-builder can create/attach assets to a GitHub Release
+# when a build is triggered by a version tag (see "--publish onTag" below).
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # "onTag" makes electron-builder publish to GitHub Releases only when
+      # this run was triggered by a tag matching the app version (e.g. v1.7.8
+      # for version "1.7.8" in package.json); on a normal branch push or PR it
+      # just builds and skips publishing, so this is safe to always pass.
+      - name: Build Windows installer
+        run: npm run build:win -- --publish onTag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload Windows build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: track-360-windows
+          path: dist/*.exe
+          if-no-files-found: error
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # package.json's build.linux.extraFiles copies ".env" into the package.
+      # It's gitignored and nothing in the app currently reads it (see
+      # PROJECT_OVERVIEW.md), but electron-builder still fails with ENOENT if
+      # the source file is missing entirely - a placeholder keeps CI green.
+      - name: Ensure placeholder .env exists
+        run: touch .env
+
+      - name: Build Linux packages (.deb + .AppImage)
+        run: npm run build:linux -- --publish onTag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload Linux build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: track-360-linux
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+          if-no-files-found: error
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build macOS dmg
+        run: npm run build:mac -- --publish onTag
+        env:
+          # No code-signing certificate is configured for this project (see
+          # PROJECT_OVERVIEW.md), so disable electron-builder's automatic
+          # keychain/identity discovery instead of letting the build fail
+          # looking for a certificate that doesn't exist. Output is unsigned.
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload macOS build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: track-360-macos
+          path: dist/*.dmg
+          if-no-files-found: error

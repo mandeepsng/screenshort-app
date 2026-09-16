@@ -10,7 +10,8 @@
     "start": "electron-forge start",
     "build": "electron-builder",
     "build:win": "electron-builder build --win",
-    "build:linux": "electron-builder build --linux"
+    "build:linux": "electron-builder build --linux",
+    "build:mac": "electron-builder build --mac"
   },
   "author": "Mandeep Singh <mandeep@rvsmedia.com>",
   "license": "ISC",
@@ -34,58 +35,71 @@
     "stream": "^0.0.2"
   },
   "build": {
-      "appId": "track360.rvsmedia.app",
-      "productName": "Track-360",
-      "copyright": "Copyright © 2024 by RVS Media",
-      "asar": false,
-      "directories": {
-          "output": "dist"
-      },
-      "mac": {
-          "target": [
-              "dmg"
-          ],
-          "icon": "assets/icon.png"
-      },
-      "win": {
-          "target": [
-              "nsis",
-              "portable"
-          ],
-          "artifactName": "${productName}_Setup_${version}.${ext}",
-          "icon": "assets/icon.png",
-          "publish": [
-              {
-                  "provider": "github",
-                  "owner": "mandeepsng",
-                  "repo": "screenshort-app"
-              }
-          ]
-      },
-      "linux": {
-          "target": [
-            "AppImage",
-            "deb"
-          ],
-          "category": "Utilities",
-          "icon": "assets/icon.png",
-          "extraFiles": [
-              {
-                  "from": ".env",
-                  "to": ".env"
-              }
-          ]
-      },
-      "nsis": {
-          "oneClick": true,
-          "allowToChangeInstallationDirectory": false
-      },
+    "appId": "track360.rvsmedia.app",
+    "productName": "Track-360",
+    "copyright": "Copyright © 2024 by RVS Media",
+    "asar": false,
+    "directories": {
+      "output": "dist"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "icon": "assets/icon.png"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "artifactName": "${productName}_Setup_${version}.${ext}",
+      "icon": "assets/icon.png",
       "publish": [
-          {
-              "provider": "github",
-              "owner": "mandeepsng",
-              "repo": "screenshort-app"
-          }
+        {
+          "provider": "github",
+          "owner": "mandeepsng",
+          "repo": "screenshort-app"
+        }
       ]
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Utilities",
+      "icon": "assets/icon.png",
+      "extraFiles": [
+        {
+          "from": ".env",
+          "to": ".env"
+        }
+      ]
+    },
+    "deb": {
+      "depends": [
+        "gconf2",
+        "gconf-service",
+        "libnotify4",
+        "libappindicator1",
+        "libxtst6",
+        "libnss3",
+        "scrot"
+      ],
+      "afterInstall": "build/linux/after-install.sh",
+      "afterRemove": "build/linux/after-remove.sh"
+    },
+    "nsis": {
+      "oneClick": true,
+      "allowToChangeInstallationDirectory": false
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "mandeepsng",
+        "repo": "screenshort-app"
+      }
+    ]
   }
 }
