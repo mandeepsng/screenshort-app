@@ -100,6 +100,38 @@ ipcMain.handle('get-system-details', () => {
 
 autoUpdater.autoDownload = false;
 
+// A real progress bar window, shown while the update downloads, instead of the old
+// code which called dialog.showMessageBox() on every 'download-progress' tick —
+// that event fires many times per second, so it was stacking a new native dialog box
+// on top of the last one instead of showing one updating progress bar.
+let updateProgressWindow = null;
+
+function openUpdateProgressWindow() {
+  if (updateProgressWindow && !updateProgressWindow.isDestroyed()) return updateProgressWindow;
+
+  updateProgressWindow = new BrowserWindow({
+    width: 420,
+    height: 160,
+    resizable: false,
+    frame: false,
+    transparent: true,
+    alwaysOnTop: true,
+    webPreferences: {
+      contextIsolation: false,
+      nodeIntegration: true,
+    },
+  });
+  updateProgressWindow.loadFile(path.join(__dirname, 'notifications', 'update-progress.html'));
+  return updateProgressWindow;
+}
+
+function closeUpdateProgressWindow() {
+  if (updateProgressWindow && !updateProgressWindow.isDestroyed()) {
+    updateProgressWindow.close();
+  }
+  updateProgressWindow = null;
+}
+
 autoUpdater.on('checking-for-update', () => {
   console.log('Checking for update...');
 });
@@ -115,6 +147,7 @@ autoUpdater.on('update-available', (info) => {
 
   dialog.showMessageBox(dialogOpts).then((returnValue) => {
     if (returnValue.response === 0) {
+      openUpdateProgressWindow();
       autoUpdater.downloadUpdate();
     }
   });
@@ -124,31 +157,18 @@ autoUpdater.on('update-not-available', (info) => {
   console.log('Update not available:', info);
 });
 
-autoUpdater.on('error', (error) => {
-  console.error('Error in auto-updater:', error);
-});
-
-// working in cmd console
 autoUpdater.on('download-progress', (progressObj) => {
-  let log_message = `Download speed: ${progressObj.bytesPerSecond}`;
-  log_message += ` - Downloaded ${progressObj.percent}%`;
-  log_message += ` (${progressObj.transferred}/${progressObj.total})`;
-  console.log(log_message);
-});
-
-autoUpdater.on('download-progress', (progressObj) => {
-  let log_message = `Download speed: ${progressObj.bytesPerSecond} - Downloaded ${progressObj.percent}% (${progressObj.transferred}/${progressObj.total})`;
-  console.log(log_message);
-  dialog.showMessageBox({
-    type: 'info',
-    title: 'Download Progress',
-    message: log_message
-  });
+  console.log(`Download speed: ${progressObj.bytesPerSecond} - Downloaded ${progressObj.percent}% (${progressObj.transferred}/${progressObj.total})`);
+  if (updateProgressWindow && !updateProgressWindow.isDestroyed()) {
+    updateProgressWindow.webContents.send('update-progress', progressObj.percent);
+  }
 });
 
 // manually install update
 autoUpdater.on('update-downloaded', (info) => {
   console.log('Update downloaded:', info);
+  closeUpdateProgressWindow();
+
   const dialogOpts = {
     type: 'info',
     buttons: ['Restart', 'Later'],
@@ -169,6 +189,7 @@ autoUpdater.on('update-downloaded', (info) => {
 
 autoUpdater.on('error', (error) => {
   console.error('Error in auto-updater:', error);
+  closeUpdateProgressWindow();
   dialog.showErrorBox('Error', error == null ? 'unknown' : (error.stack || error).toString());
 });
 
