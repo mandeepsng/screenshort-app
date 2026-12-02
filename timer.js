@@ -26,24 +26,24 @@ var trackingPath = path.join(appTempDir, 'tracking.json');
 // activityTracker.init();
 
 // The timeline-upload call above already hits the server every minute, so the backend
-// piggybacks any pending leave notifications on that same response (`notifications: [...]`)
-// instead of us polling a separate endpoint — same API call volume as before.
+// piggybacks any pending leave notifications — and optionally a forced-update signal —
+// on that same response, instead of us polling a separate endpoint for either:
+//   { "notifications": [ ... ], "min_app_version": "v2.0.2" }
+// `min_app_version` is optional; when absent, no forced update happens (normal flow).
 //
-// This always emits (even with an empty array) so main.js's "was the agent away?" gap check
-// (notificationState.lastSeenAt) gets refreshed every single tick, not only on ticks that
-// happen to carry a notification — otherwise a long stretch with nothing to show would look
-// like the agent had been closed, incorrectly triggering the 2h "returning from leave" delay
-// the next time a real notification did arrive.
+// This always emits 'pending-notifications' (even with an empty array) so main.js's
+// "was the agent away?" gap check (notificationState.lastSeenAt) gets refreshed every
+// single tick, not only on ticks that happen to carry a notification — otherwise a long
+// stretch with nothing to show would look like the agent had been closed, incorrectly
+// triggering the 2h "returning from leave" delay the next time a real notification did
+// arrive.
 function handlePendingNotifications(responseData) {
-  // The backend returns the notifications as the response body directly (a bare array),
-  // not wrapped as `{ notifications: [...] }` — handle both shapes defensively.
-  let notifications = [];
-  if (Array.isArray(responseData)) {
-    notifications = responseData;
-  } else if (Array.isArray(responseData?.notifications)) {
-    notifications = responseData.notifications;
-  }
+  const notifications = Array.isArray(responseData?.notifications) ? responseData.notifications : [];
   ipcMain.emit('pending-notifications', null, notifications);
+
+  if (responseData?.min_app_version) {
+    ipcMain.emit('min-app-version', null, responseData.min_app_version);
+  }
 }
 
 function startTimer() {

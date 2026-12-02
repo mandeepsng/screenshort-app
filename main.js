@@ -132,12 +132,54 @@ function closeUpdateProgressWindow() {
   updateProgressWindow = null;
 }
 
+// ---------- forced (silent) update, driven by the backend's min_app_version ----------
+// The backend can piggyback a `min_app_version` on the same per-minute timeline-upload
+// response used for notifications (see timer.js handlePendingNotifications) — if present
+// and this app is older than it, we skip the normal "Download / Later" prompt entirely and
+// update silently. Absent (or this app already meets it) means nothing changes from the
+// existing optional-update flow below.
+let isForcedUpdate = false;
+let forcedUpdateTriggered = false; // guards against re-triggering every minute while one attempt is already in flight
+
+function isVersionLower(current, required) {
+  // strip an optional leading "v"/"V" — the backend sends min_app_version as "v2.0.2"
+  const a = String(current).replace(/^v/i, '').split('.').map(Number);
+  const b = String(required).replace(/^v/i, '').split('.').map(Number);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const x = a[i] || 0;
+    const y = b[i] || 0;
+    if (x < y) return true;
+    if (x > y) return false;
+  }
+  return false;
+}
+
+ipcMain.on('min-app-version', (event, minVersion) => {
+  if (!minVersion || forcedUpdateTriggered) return;
+
+  const currentVersion = app.getVersion();
+  if (isVersionLower(currentVersion, minVersion)) {
+    console.log(`[force-update] current ${currentVersion} < required ${minVersion} — triggering a silent update`);
+    forcedUpdateTriggered = true;
+    isForcedUpdate = true;
+    autoUpdater.checkForUpdates();
+  }
+});
+
 autoUpdater.on('checking-for-update', () => {
   console.log('Checking for update...');
 });
 
 autoUpdater.on('update-available', (info) => {
   console.log('Update available:', info);
+
+  if (isForcedUpdate) {
+    // no prompt — a required update downloads immediately
+    openUpdateProgressWindow();
+    autoUpdater.downloadUpdate();
+    return;
+  }
+
   const dialogOpts = {
     type: 'info',
     buttons: ['Download', 'Later'],
@@ -155,6 +197,12 @@ autoUpdater.on('update-available', (info) => {
 
 autoUpdater.on('update-not-available', (info) => {
   console.log('Update not available:', info);
+  if (isForcedUpdate) {
+    // the backend thought an update was needed but GitHub doesn't have it (yet) —
+    // let a later minute's tick retry instead of giving up for the rest of this session
+    isForcedUpdate = false;
+    forcedUpdateTriggered = false;
+  }
 });
 
 autoUpdater.on('download-progress', (progressObj) => {
@@ -168,6 +216,14 @@ autoUpdater.on('download-progress', (progressObj) => {
 autoUpdater.on('update-downloaded', (info) => {
   console.log('Update downloaded:', info);
   closeUpdateProgressWindow();
+
+  if (isForcedUpdate) {
+    // required update — a short heads-up instead of a dialog the user could pick "Later" on,
+    // then restart on its own (the whole point of "forced")
+    LoginNotification('Update installed', 'A required update was installed. Restarting shortly to apply it.');
+    setTimeout(() => autoUpdater.quitAndInstall(), 5000);
+    return;
+  }
 
   const dialogOpts = {
     type: 'info',
@@ -190,6 +246,15 @@ autoUpdater.on('update-downloaded', (info) => {
 autoUpdater.on('error', (error) => {
   console.error('Error in auto-updater:', error);
   closeUpdateProgressWindow();
+
+  if (isForcedUpdate) {
+    // don't show a scary error box for a background process the user never asked for —
+    // just let a later minute's tick retry
+    isForcedUpdate = false;
+    forcedUpdateTriggered = false;
+    return;
+  }
+
   dialog.showErrorBox('Error', error == null ? 'unknown' : (error.stack || error).toString());
 });
 

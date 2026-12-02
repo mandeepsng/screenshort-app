@@ -84,5 +84,8 @@
     }
   ],
 
-  "_comment_request": "On the NEXT timeline-upload call after the app shows ids 5001-5006, it sends seen_notification_ids = \"[5001,5002,5003,5004,5005,5006]\" in the POST body (JSON-encoded string, since the request is multipart/form-data — see functions/notification-state.js + functions/auth.js uploadTimeline). The backend flips those records' seen to true, same as id 5000 above, so the response the app gets after that comes back with an empty list."
+  "_comment_request": "On the NEXT timeline-upload call after the app shows ids 5001-5006, it sends seen_notification_ids = \"[5001,5002,5003,5004,5005,5006]\" in the POST body (JSON-encoded string, since the request is multipart/form-data — see functions/notification-state.js + functions/auth.js uploadTimeline). The backend flips those records' seen to true, same as id 5000 above, so the response the app gets after that comes back with an empty list.",
+
+  "_comment_min_app_version": "Optional. Omit this key (or send null) when no forced update is needed — that's the default/normal flow. Set it to force every device below this version to silently download and install it, no 'Download/Later' prompt. Accepts an optional leading 'v' (confirmed real shape below); the app strips it before comparing against its own version.",
+  "min_app_version": "v2.0.2"
 }
