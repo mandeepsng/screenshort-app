@@ -34,12 +34,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # "onTag" makes electron-builder publish to GitHub Releases only when
-      # this run was triggered by a tag matching the app version (e.g. v1.7.8
-      # for version "1.7.8" in package.json); on a normal branch push or PR it
-      # just builds and skips publishing, so this is safe to always pass.
+      # electron-builder's own "onTag" auto-detection of "was this triggered by a tag
+      # push" doesn't reliably work against GitHub Actions on this electron-builder
+      # version (23.6.0) — it silently built without publishing even on a real tag
+      # push with a matching version. Deciding this ourselves from github.ref_type is
+      # explicit and doesn't depend on that detection: "always" publish on a tag push,
+      # "never" on a plain branch push or PR.
       - name: Build Windows installer
-        run: npm run build:win -- --publish onTag
+        run: npm run build:win -- --publish ${{ github.ref_type == 'tag' && 'always' || 'never' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -73,7 +75,7 @@ jobs:
         run: touch .env
 
       - name: Build Linux packages (.deb + .AppImage)
-        run: npm run build:linux -- --publish onTag
+        run: npm run build:linux -- --publish ${{ github.ref_type == 'tag' && 'always' || 'never' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -102,7 +104,7 @@ jobs:
         run: npm ci
 
       - name: Build macOS dmg
-        run: npm run build:mac -- --publish onTag
+        run: npm run build:mac -- --publish ${{ github.ref_type == 'tag' && 'always' || 'never' }}
         env:
           # No code-signing certificate is configured for this project (see
           # PROJECT_OVERVIEW.md), so disable electron-builder's automatic
