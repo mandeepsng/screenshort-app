@@ -322,61 +322,61 @@ console.log('User is ' + first_name);
 
 // Create the application menu
   const menuTemplate = [
-    {
-      label: `Test Leave Notification (Approved)`,
-      click: () => {
-        leaveStatusWindow3D({
-          status: 'approved',
-          employee: 'Rahul Sharma',
-          type: 'Full Day',
-          from: '28 Nov',
-          to: '30 Nov',
-          days: '2',
-        });
-      },
-    },
-    {
-      label: `Test Leave Details (Approved)`,
-      click: () => {
-        leaveDetailsWindow('approved');
-      },
-    },
-    {
-      label: `Test Leave Details (Rejected)`,
-      click: () => {
-        leaveDetailsWindow('rejected');
-      },
-    },
-    {
-      label: `Test Leave Details (Pending)`,
-      click: () => {
-        leaveDetailsWindow('pending');
-      },
-    },
-    {
-      label: `Test Birthday Notification (3D)`,
-      click: () => {
-        birthdayWindow3D();
-      },
-    },
-    {
-      label: `Test Work Anniversary (3D)`,
-      click: () => {
-        anniversaryWindow3D({ name: 'Rahul Sharma', years: '3' });
-      },
-    },
-    {
-      label: `Test Holiday Notification (3D)`,
-      click: () => {
-        holidayWindow3D({ holiday_name: 'Diwali', date: 'Monday, 1 Dec 2026' });
-      },
-    },
-    {
-      label: `Test Daily Summary (3D)`,
-      click: () => {
-        dailySummaryWindow3D({ name: 'Rahul Sharma', hours: '6h 45m' });
-      },
-    },
+    // {
+    //   label: `Test Leave Notification (Approved)`,
+    //   click: () => {
+    //     leaveStatusWindow3D({
+    //       status: 'approved',
+    //       employee: 'Rahul Sharma',
+    //       type: 'Full Day',
+    //       from: '28 Nov',
+    //       to: '30 Nov',
+    //       days: '2',
+    //     });
+    //   },
+    // },
+    // {
+    //   label: `Test Leave Details (Approved)`,
+    //   click: () => {
+    //     leaveDetailsWindow('approved');
+    //   },
+    // },
+    // {
+    //   label: `Test Leave Details (Rejected)`,
+    //   click: () => {
+    //     leaveDetailsWindow('rejected');
+    //   },
+    // },
+    // {
+    //   label: `Test Leave Details (Pending)`,
+    //   click: () => {
+    //     leaveDetailsWindow('pending');
+    //   },
+    // },
+    // {
+    //   label: `Test Birthday Notification (3D)`,
+    //   click: () => {
+    //     birthdayWindow3D();
+    //   },
+    // },
+    // {
+    //   label: `Test Work Anniversary (3D)`,
+    //   click: () => {
+    //     anniversaryWindow3D({ name: 'Rahul Sharma', years: '3' });
+    //   },
+    // },
+    // {
+    //   label: `Test Holiday Notification (3D)`,
+    //   click: () => {
+    //     holidayWindow3D({ holiday_name: 'Diwali', date: 'Monday, 1 Dec 2026' });
+    //   },
+    // },
+    // {
+    //   label: `Test Daily Summary (3D)`,
+    //   click: () => {
+    //     dailySummaryWindow3D({ name: 'Rahul Sharma', hours: '6h 45m' });
+    //   },
+    // },
     {
       role: 'quit',
     },
