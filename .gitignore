@@ -55,3 +55,7 @@ ts-gen
 patches/mtime-cache.json
 
 spec/fixtures/logo.png
+
+# Track-360 app runtime output — captured desktop screenshots, never commit these
+/images/
+_scratch_*

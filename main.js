@@ -17,12 +17,14 @@ const { initializeTimer } = require(timerPath);
 // const { initializeTimer } = require('./timer');
 const state = require('./state');
 const { exec } = require('child_process');
+const crypto = require('crypto');
 // const trackingPath = path.join(__dirname, 'data', 'tracking.json');
 const functionPath = path.join(__dirname, 'functions', 'timer');
 const config = require('./config');
 
 const { version } = require(path.join(__dirname, 'package.json'));
 const { getToken } = require(path.join(__dirname, 'functions', 'auth'));
+const notificationState = require(path.join(__dirname, 'functions', 'notification-state'));
 console.log(`App version: ${version}`);
 
 // create files in temp folder start
@@ -217,10 +219,6 @@ let activityTimer;
 let chartData;
 let timer;
 
-var apiurl = 'https://track360.rvsmedia.com';
-// var apiurl = 'https://app.idevelopment.site';
-// var apiurl = 'http://erp.test';
-
 function readUserArray(key){
   try {
     const Uarray = fs.readFileSync(dataFilePath);
@@ -325,6 +323,61 @@ console.log('User is ' + first_name);
 // Create the application menu
   const menuTemplate = [
     {
+      label: `Test Leave Notification (Approved)`,
+      click: () => {
+        leaveStatusWindow3D({
+          status: 'approved',
+          employee: 'Rahul Sharma',
+          type: 'Full Day',
+          from: '28 Nov',
+          to: '30 Nov',
+          days: '2',
+        });
+      },
+    },
+    {
+      label: `Test Leave Details (Approved)`,
+      click: () => {
+        leaveDetailsWindow('approved');
+      },
+    },
+    {
+      label: `Test Leave Details (Rejected)`,
+      click: () => {
+        leaveDetailsWindow('rejected');
+      },
+    },
+    {
+      label: `Test Leave Details (Pending)`,
+      click: () => {
+        leaveDetailsWindow('pending');
+      },
+    },
+    {
+      label: `Test Birthday Notification (3D)`,
+      click: () => {
+        birthdayWindow3D();
+      },
+    },
+    {
+      label: `Test Work Anniversary (3D)`,
+      click: () => {
+        anniversaryWindow3D({ name: 'Rahul Sharma', years: '3' });
+      },
+    },
+    {
+      label: `Test Holiday Notification (3D)`,
+      click: () => {
+        holidayWindow3D({ holiday_name: 'Diwali', date: 'Monday, 1 Dec 2026' });
+      },
+    },
+    {
+      label: `Test Daily Summary (3D)`,
+      click: () => {
+        dailySummaryWindow3D({ name: 'Rahul Sharma', hours: '6h 45m' });
+      },
+    },
+    {
       role: 'quit',
     },
   ];
@@ -422,7 +475,7 @@ console.log('User is ' + first_name);
     const createWindow = () => {
       let win = new BrowserWindow({
         width: 480,
-        height: 630,
+        height: 680,
         resizable: false,
         skipTaskbar: false,
         closable: false,
@@ -474,6 +527,229 @@ console.log('User is ' + first_name);
       }, 30000); // 10000ms = 10 seconds
       
     }
+    // ---------- shared notification-window plumbing ----------
+    // Each of these popups (leave/birthday/anniversary/holiday/daily-summary) used to do
+    // `mainWindow = new BrowserWindow(...)` and close over that SAME shared `mainWindow`
+    // variable in its auto-close timeout. That's fine for one popup at a time, but the real
+    // backend can hand back several leave notifications in a single timeline-upload response
+    // (e.g. 5 at once for one employee) — showUnseenNotifications() then opens them back to
+    // back, each call overwriting `mainWindow`, so every earlier popup's 30s timer ends up
+    // closing whichever window happens to be newest instead of itself.
+    //
+    // Fixed by giving each popup its own local window reference, and by queueing bursts so
+    // they're shown one at a time instead of as a pile of overlapping fullscreen windows.
+    const NOTIFICATION_QUEUE_GAP = 4000; // pause between one popup closing and the next appearing
+    let activeNotificationWindow = null;
+    const notificationQueue = [];
+
+    function processNotificationQueue() {
+      if (activeNotificationWindow || notificationQueue.length === 0) return;
+
+      const next = notificationQueue.shift();
+      const win = new BrowserWindow({
+        width: 1920,
+        height: 1080,
+        transparent: true,
+        frame: false,
+        alwaysOnTop: true,
+        webPreferences: {
+          contextIsolation: false,
+          nodeIntegration: true,
+        },
+      });
+
+      activeNotificationWindow = win;
+      mainWindow = win; // kept in sync for other code (e.g. dialog parenting) that reads it
+
+      win.loadFile(path.join(__dirname, 'notifications', next.file), {
+        query: next.opts || {},
+      });
+
+      const autoCloseTimer = setTimeout(() => {
+        if (!win.isDestroyed()) win.close();
+      }, 30000);
+
+      win.on('closed', () => {
+        clearTimeout(autoCloseTimer);
+        if (activeNotificationWindow === win) activeNotificationWindow = null;
+        // breathing room before the next queued notification appears, so a burst of
+        // several (e.g. a handful of leave updates at once) doesn't feel like one is
+        // popping up the instant the last one is dismissed
+        setTimeout(processNotificationQueue, NOTIFICATION_QUEUE_GAP);
+      });
+    }
+
+    function queueNotificationWindow(file, opts) {
+      notificationQueue.push({ file, opts });
+      processNotificationQueue();
+    }
+
+    // Bypasses the queue entirely — for windows opened by a direct user action (e.g.
+    // clicking "View Details" or a tray test button), where the queue's breathing-room
+    // gap would just look like the click did nothing for a few seconds.
+    function openNotificationWindowNow(file, opts) {
+      const win = new BrowserWindow({
+        width: 1920,
+        height: 1080,
+        transparent: true,
+        frame: false,
+        alwaysOnTop: true,
+        webPreferences: {
+          contextIsolation: false,
+          nodeIntegration: true,
+        },
+      });
+
+      mainWindow = win;
+      win.loadFile(path.join(__dirname, 'notifications', file), { query: opts || {} });
+
+      const autoCloseTimer = setTimeout(() => {
+        if (!win.isDestroyed()) win.close();
+      }, 30000);
+      win.on('closed', () => clearTimeout(autoCloseTimer));
+
+      return win;
+    }
+
+    function leaveStatusWindow3D(opts) {
+      queueNotificationWindow('leave-status.html', opts);
+    }
+
+    function leaveDetailsWindow(status, extra) {
+      openNotificationWindowNow('leave-details.html', { ...(status ? { status } : {}), ...(extra || {}) });
+    }
+
+    // ---------- pending leave notifications ----------
+    // No separate polling endpoint: the backend piggybacks any pending notifications on the
+    // response of the per-minute timeline-upload call (timer.js already makes that call on its
+    // own), which then reaches us here via the 'pending-notifications' event — so this adds
+    // zero extra API calls on top of what the app already does. Once a notification is shown,
+    // timer.js sends its id back as `seen_notification_ids` on the *next* timeline-upload call
+    // (see functions/notification-state.js) so the backend stops sending it again — also zero
+    // extra calls.
+    const AWAY_THRESHOLD = 4 * 60 * 60 * 1000; // gap bigger than this = the agent wasn't running (user was away/on leave)
+    const RETURN_GRACE_PERIOD = 2 * 60 * 60 * 1000; // wait this long after returning before showing anything
+
+    function dispatchNotificationWindow(n) {
+      if (n.type === 'birthday') {
+        birthdayWindow3D({ name: n.employee, message: n.message });
+      } else if (n.type === 'anniversary') {
+        anniversaryWindow3D({
+          name: n.employee,
+          designation: n.designation,
+          years: n.years,
+          joinDate: n.joinDate,
+          message: n.message,
+        });
+      } else if (n.type === 'holiday') {
+        holidayWindow3D({
+          name: n.employee,
+          holiday_name: n.holiday_name,
+          date: n.date,
+          message: n.message,
+        });
+      } else {
+        // default: a leave request update (type omitted or "leave") — approved / rejected / pending.
+        // Shows the quick toast/popup first; its own "View Details" button opens the full
+        // leave-details.html drill-down.
+        leaveStatusWindow3D({
+          status: n.status,
+          employee: n.employee,
+          type: n.leave_type,
+          from: n.from,
+          to: n.to,
+          days: n.days,
+          description: n.description,
+        });
+      }
+    }
+
+    function showUnseenNotifications(notifications) {
+      for (const n of notifications) {
+        if (!n.id || notificationState.hasSeen(n.id)) continue;
+        dispatchNotificationWindow(n);
+        notificationState.markShown(n.id); // also queues it to be ack'd to the backend
+      }
+    }
+
+    ipcMain.on('pending-notifications', (event, notifications) => {
+      const priorState = notificationState.readState();
+      const gapSinceLastSeen = priorState.lastSeenAt ? Date.now() - priorState.lastSeenAt : 0;
+
+      notificationState.touchLastSeenAt();
+
+      console.log(`gapSinceLastSeen: ${(gapSinceLastSeen / 3600000).toFixed(1)}h`);
+
+      if (!notifications || notifications.length === 0) return;
+
+      if (gapSinceLastSeen > AWAY_THRESHOLD) {
+        console.log(`Agent was away for ${(gapSinceLastSeen / 3600000).toFixed(1)}h — waiting a 2h grace period before showing notifications.`);
+        setTimeout(() => showUnseenNotifications(notifications), RETURN_GRACE_PERIOD);
+      } else {
+        showUnseenNotifications(notifications);
+      }
+    });
+
+    function birthdayWindow3D(opts) {
+      // accepts either a plain name string (existing call sites) or { name, message }
+      const query = typeof opts === 'string' ? { name: opts } : (opts || {});
+      queueNotificationWindow('birthday.html', query);
+    }
+    function anniversaryWindow3D(opts) {
+      queueNotificationWindow('anniversary.html', opts || {});
+    }
+    function holidayWindow3D(opts) {
+      queueNotificationWindow('holiday.html', opts || {});
+    }
+
+    // ---------- 7 PM daily work-summary trigger ----------
+    // NOTE: this is total elapsed (timer-running) time for today, not idle-excluded —
+    // idle detection isn't wired up yet (see PROJECT_OVERVIEW.md), so there's nothing
+    // real to subtract. Revisit this once idle tracking is actually connected.
+    function formatHoursMinutes(totalMinutes) {
+      const mins = Math.max(0, Math.round(totalMinutes || 0));
+      const hours = Math.floor(mins / 60);
+      const remainder = mins % 60;
+      return `${hours}h ${remainder}m`;
+    }
+
+    function getTodaysElapsedMinutes() {
+      try {
+        const logPath = path.join(app.getPath('userData'), 'elapsedTime.log');
+        const entries = JSON.parse(fs.readFileSync(logPath, 'utf-8'));
+        const list = Array.isArray(entries) ? entries : [entries];
+
+        const today = new Date();
+        const todayStr = `${today.getMonth() + 1}/${today.getDate()}/${today.getFullYear()}`;
+        const todaysEntry = list.find((entry) => entry.date === todayStr);
+
+        return todaysEntry ? todaysEntry.time : 0;
+      } catch (error) {
+        return 0;
+      }
+    }
+
+    function maybeShowDailySummary() {
+      const now = new Date();
+      if (now.getHours() !== 19) return; // only during the 7 PM hour
+
+      const todayStr = now.toDateString();
+      if (notificationState.getLastDailySummaryDate() === todayStr) {
+        console.log('[daily-summary] already shown today, skipping:', todayStr);
+        return;
+      }
+
+      console.log('[daily-summary] firing for', first_name, 'at', now.toLocaleTimeString());
+      dailySummaryWindow3D({
+        name: first_name,
+        hours: formatHoursMinutes(getTodaysElapsedMinutes()),
+      });
+      notificationState.setLastDailySummaryDate(todayStr);
+    }
+
+    function dailySummaryWindow3D(opts) {
+      queueNotificationWindow('daily-summary.html', opts || {});
+    }
     function anniversaryWindow() {
       mainWindow = new BrowserWindow({
         width: 1920,
@@ -524,6 +800,8 @@ console.log('User is ' + first_name);
       // check user exist or not
       if(getToken() !== null){
 
+        // console.log('token==', getToken());
+
         const today = new Date();
         const formattedDate = today.toISOString().split('T')[0];
         
@@ -543,8 +821,8 @@ console.log('User is ' + first_name);
           // Compare day and month
           if (dobDay === todayDay && dobMonth === todayMonth) {
             console.log('Today is your Birthday');
-            birthdayWindow();
-            setInterval(birthdayWindow, 3600000);
+            birthdayWindow3D(first_name);
+            setInterval(() => birthdayWindow3D(first_name), 3600000);
           } else {
             console.log('Today is not your Birthday');
           }
@@ -566,13 +844,17 @@ console.log('User is ' + first_name);
           // Compare day and month
           if (dojDay === todayDay && dojMonth === todayMonth) {
             console.log('It is the anniversary of the date of joining!');
-            anniversaryWindow();
-            setInterval(anniversaryWindow, 3600000);
+            anniversaryWindow3D({ name: first_name, joinDate: doj });
+            setInterval(() => anniversaryWindow3D({ name: first_name, joinDate: doj }), 3600000);
           } else {
             console.log('Today is not the anniversary of the date of joining.');
           }
         }
 
+        setInterval(maybeShowDailySummary, 60 * 1000);
+
+        console.log('maybeShowDailySummary() called');
+        maybeShowDailySummary(); // in case the app was opened while already inside the 7 PM hour
       }
 
       autoUpdater.checkForUpdatesAndNotify();
@@ -734,10 +1016,7 @@ console.log('User is ' + first_name);
           tray = new Tray(iconPath)
           
           tray.on('click', () =>{
-            
-            // shell.openExternal(`${apiurl}/user-view/${userData.apiResponse.token}`);
             shell.openExternal(`${config.API_URL}/user-view/${userData.apiResponse.token}`);
-            
           })
           
           tray.setToolTip('Rvs Tracker')
@@ -1040,6 +1319,76 @@ ipcMain.on('login-attempt', async (event, loginData) => {
   }
 });
 
+// ---------- "Authorize" — opens the browser (where the user is normally already logged
+// in) to approve this device, instead of typing credentials again. The app polls a status
+// endpoint until the web side confirms approval.
+// Backend contract (to be implemented server-side):
+//   GET  {API_URL}/desktop-authorize?session=<id>           — web page the browser opens;
+//        shows "Authorize Track-360 desktop app?" to the already-logged-in user
+//   GET  {API_URL}/api/desktop-authorize/status?session_id=<id>
+//     -> { status: "pending" }
+//      | { status: "approved", data: <same shape as POST /api/login's response> }
+//      | { status: "expired" }
+let authorizePollTimer = null;
+let authorizePollAttempts = 0;
+const AUTHORIZE_POLL_INTERVAL = 3000;
+const AUTHORIZE_MAX_ATTEMPTS = 100; // ~5 minutes at the interval above
+
+function stopAuthorizePolling() {
+  if (authorizePollTimer) {
+    clearInterval(authorizePollTimer);
+    authorizePollTimer = null;
+  }
+}
+
+ipcMain.on('authorize-start', (event) => {
+  stopAuthorizePolling();
+  authorizePollAttempts = 0;
+
+  const sessionId = crypto.randomUUID();
+  const authorizeUrl = `${config.API_URL}/desktop-authorize?session=${sessionId}`;
+
+  shell.openExternal(authorizeUrl);
+  event.sender.send('authorize-status', { status: 'waiting' });
+
+  authorizePollTimer = setInterval(async () => {
+    authorizePollAttempts++;
+
+    if (authorizePollAttempts > AUTHORIZE_MAX_ATTEMPTS) {
+      stopAuthorizePolling();
+      event.sender.send('authorize-status', { status: 'expired', message: 'Request expired — please try again.' });
+      return;
+    }
+
+    try {
+      const response = await axios.get(`${config.API_URL}/api/desktop-authorize/status`, {
+        params: { session_id: sessionId },
+      });
+
+      if (response.data?.status === 'approved') {
+        stopAuthorizePolling();
+        userData.apiResponse = response.data.data;
+        if (userData.apiResponse?.auth === 'done') {
+          handleLoginSuccess(userData.apiResponse.user);
+        } else {
+          event.sender.send('authorize-status', { status: 'error', message: 'Authorization could not be completed.' });
+        }
+      } else if (response.data?.status === 'expired') {
+        stopAuthorizePolling();
+        event.sender.send('authorize-status', { status: 'expired', message: 'Request expired — please try again.' });
+      }
+      // status === 'pending' -> keep polling quietly
+    } catch (error) {
+      console.error('Error polling desktop-authorize status:', error.response?.status || error.message);
+      // a transient network error shouldn't kill the flow — keep polling
+    }
+  }, AUTHORIZE_POLL_INTERVAL);
+});
+
+ipcMain.on('authorize-cancel', () => {
+  stopAuthorizePolling();
+});
+
 function handleLoginSuccess(user) {
 
   console.log('user handleLoginSuccess', user)
@@ -1144,10 +1493,17 @@ ipcMain.on('capture-screenshot', async (event) => {
 
 });
 
-// open dynamic link 
+// open dynamic link
 ipcMain.on('open-link', (event, url) => {
   shell.openExternal(url);
 } )
+
+// "View Details" button on the leave-status popup opens the full leave details notification,
+// carrying the real data through instead of showing the placeholder demo values.
+ipcMain.on('open-leave-details', (event, data) => {
+  const { status, ...extra } = data || {};
+  leaveDetailsWindow(status, extra);
+});
 
 
 // Function to capture screenshot

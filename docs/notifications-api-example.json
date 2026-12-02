@@ -1,0 +1,88 @@
+{
+  "_comment": "This is what the backend stores per notification (e.g. one DB row each) — 'seen'/'seen_at' are internal bookkeeping only. The actual HTTP response from POST /api/timieline_store is this same list filtered to seen === false, with the seen/seen_at keys stripped before sending. Remove every _comment key before using this as a real fixture.",
+
+  "notifications": [
+    {
+      "id": 5000,
+      "type": "leave",
+      "status": "approved",
+      "employee": "Rahul Sharma",
+      "leave_type": "Full Day",
+      "from": "20 Dec 2025",
+      "to": "22 Dec 2025",
+      "days": 2,
+      "description": "Already delivered earlier — kept here only to show the 'seen' lifecycle.",
+      "seen": true,
+      "seen_at": "2026-11-20T09:14:32Z"
+    },
+    {
+      "id": 5001,
+      "type": "leave",
+      "status": "approved",
+      "employee": "Rahul Sharma",
+      "leave_type": "Full Day",
+      "from": "2 Jan 2026",
+      "to": "4 Jan 2026",
+      "days": 2,
+      "description": "Personal work. Need leave for some personal commitments.",
+      "seen": false,
+      "seen_at": null
+    },
+    {
+      "id": 5002,
+      "type": "leave",
+      "status": "rejected",
+      "employee": "Rahul Sharma",
+      "leave_type": "Half Day",
+      "from": "10 Jan 2026",
+      "to": "10 Jan 2026",
+      "days": 0.5,
+      "description": "Team is understaffed that week — please reapply for a later date.",
+      "seen": false,
+      "seen_at": null
+    },
+    {
+      "id": 5003,
+      "type": "leave",
+      "status": "pending",
+      "employee": "Rahul Sharma",
+      "leave_type": "Full Day",
+      "from": "15 Feb 2026",
+      "to": "17 Feb 2026",
+      "days": 3,
+      "description": "Family function, applied in advance.",
+      "seen": false,
+      "seen_at": null
+    },
+    {
+      "id": 5004,
+      "type": "birthday",
+      "employee": "Rahul Sharma",
+      "message": "Wishing you a fantastic day! May this year bring you tons of happiness. 🎂",
+      "seen": false,
+      "seen_at": null
+    },
+    {
+      "id": 5005,
+      "type": "anniversary",
+      "employee": "Rahul Sharma",
+      "designation": "Sr. Developer",
+      "years": 3,
+      "joinDate": "2023-01-15",
+      "message": "Thank you for being a valued part of our journey for 3 wonderful years!",
+      "seen": false,
+      "seen_at": null
+    },
+    {
+      "id": 5006,
+      "type": "holiday",
+      "holiday_name": "Diwali",
+      "date": "Monday, 1 Dec 2026",
+      "message": "The office will remain closed on this day. Happy Diwali! 🪔",
+      "seen": false,
+      "seen_at": null
+    }
+  ],
+
+  "_comment_request": "On the NEXT timeline-upload call after the app shows ids 5001-5006, it sends seen_notification_ids = \"[5001,5002,5003,5004,5005,5006]\" in the POST body (JSON-encoded string, since the request is multipart/form-data — see functions/notification-state.js + functions/auth.js uploadTimeline). The backend flips those records' seen to true, same as id 5000 above, so the response the app gets after that comes back with an empty list."
+}

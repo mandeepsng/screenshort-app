@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RVS Media</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --accent-a: #4ade80;
+      --accent-b: #16a34a;
+      --accent-glow: rgba(34,197,94,0.85);
+      --accent-glow-soft: rgba(34,197,94,0.65);
+      --accent-card-glow: rgba(34,197,94,0.22);
+      --accent-border: rgba(74,222,128,0.4);
+      --accent-pill-bg: rgba(34,197,94,0.18);
+      --accent-pill-text: #86efac;
+    }
+    body[data-status="rejected"] {
+      --accent-a: #f87171;
+      --accent-b: #b91c1c;
+      --accent-glow: rgba(239,68,68,0.85);
+      --accent-glow-soft: rgba(239,68,68,0.6);
+      --accent-card-glow: rgba(239,68,68,0.22);
+      --accent-border: rgba(248,113,113,0.4);
+      --accent-pill-bg: rgba(239,68,68,0.18);
+      --accent-pill-text: #fca5a5;
+    }
+    body[data-status="pending"] {
+      --accent-a: #fbbf24;
+      --accent-b: #b45309;
+      --accent-glow: rgba(245,158,11,0.85);
+      --accent-glow-soft: rgba(245,158,11,0.6);
+      --accent-card-glow: rgba(245,158,11,0.22);
+      --accent-border: rgba(251,191,36,0.4);
+      --accent-pill-bg: rgba(245,158,11,0.18);
+      --accent-pill-text: #fcd34d;
+    }
+    body, html {
+      margin: 0;
+      overflow: hidden;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      font-family: 'Segoe UI', -apple-system, Roboto, sans-serif;
+    }
+    #confetti-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 3;
+      pointer-events: none;
+    }
+    #stage {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 2;
+      perspective: 1400px;
+      opacity: 0;
+    }
+
+    /* ---------- floating 3D calendar+status icon ---------- */
+    #icon-stage {
+      perspective: 900px;
+      margin-bottom: -56px;
+      z-index: 2;
+    }
+    #icon-3d {
+      position: relative;
+      width: 150px;
+      height: 160px;
+      transform-style: preserve-3d;
+      animation: float 3.2s ease-in-out infinite;
+    }
+    @keyframes float {
+      0%, 100% { transform: rotateX(10deg) rotateY(-12deg) translateY(0px); }
+      50%      { transform: rotateX(10deg) rotateY(12deg) translateY(-16px); }
+    }
+    .icon-glow {
+      position: absolute;
+      bottom: -18px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 220px;
+      height: 42px;
+      background: radial-gradient(ellipse at center, var(--accent-glow-soft), transparent 70%);
+      filter: blur(3px);
+    }
+    .calendar {
+      position: absolute;
+      top: 10px;
+      left: 5px;
+      width: 140px;
+      height: 150px;
+      background: #f4f6f8;
+      border-radius: 18px;
+      box-shadow: 0 25px 40px rgba(0,0,0,0.45);
+      overflow: hidden;
+    }
+    .calendar-top {
+      height: 42px;
+      background: linear-gradient(135deg, #ff7a8a, #ff4d6d);
+      position: relative;
+    }
+    .ring {
+      position: absolute;
+      top: -8px;
+      width: 14px;
+      height: 22px;
+      background: #e0415b;
+      border-radius: 7px;
+    }
+    .ring.left { left: 26px; }
+    .ring.right { right: 26px; }
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      padding: 16px 14px;
+    }
+    .calendar-grid span {
+      display: block;
+      height: 12px;
+      border-radius: 4px;
+      background: #dfe6ea;
+    }
+    .calendar-grid span.hi {
+      background: linear-gradient(135deg, var(--accent-a), var(--accent-b));
+    }
+    .badge-check {
+      position: absolute;
+      bottom: -6px;
+      right: -14px;
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, var(--accent-a), var(--accent-b));
+      box-shadow:
+        0 0 36px var(--accent-glow),
+        inset 0 -6px 10px rgba(0,0,0,0.25),
+        inset 0 6px 10px rgba(255,255,255,0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: translateZ(30px);
+    }
+    .badge-check svg { width: 34px; height: 34px; }
+
+    /* ---------- card ---------- */
+    #card {
+      position: relative;
+      width: 540px;
+      max-width: 90vw;
+      padding: 44px 36px 30px;
+      border-radius: 24px;
+      color: #fff;
+      background: linear-gradient(180deg, rgba(16,32,24,0.94), rgba(8,18,14,0.96));
+      border: 1.5px solid var(--accent-border);
+      box-shadow: 0 0 90px var(--accent-card-glow), 0 30px 70px rgba(0,0,0,0.55);
+      transform-style: preserve-3d;
+      animation: cardTilt 4.5s ease-in-out infinite;
+    }
+    @keyframes cardTilt {
+      0%, 100% { transform: rotateX(3deg) rotateY(-5deg) translateY(0px); }
+      50%      { transform: rotateX(-3deg) rotateY(5deg) translateY(-8px); }
+    }
+    #close-btn {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.07);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    #close-btn:hover {
+      background: rgba(255,255,255,0.16);
+    }
+    #close-btn svg {
+      width: 14px;
+      height: 14px;
+      pointer-events: none;
+    }
+    .title-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .mini-check {
+      flex: none;
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, var(--accent-a), var(--accent-b));
+      box-shadow: 0 0 22px var(--accent-glow-soft);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .mini-check svg { width: 22px; height: 22px; }
+    .title {
+      font-size: 1.65rem;
+      font-weight: 700;
+    }
+    .subtitle {
+      margin: 18px 0 0;
+      color: rgba(255,255,255,0.72);
+      font-size: 1rem;
+      line-height: 1.55;
+    }
+    .subtitle b { color: #fff; }
+    .btn-row {
+      display: flex;
+      gap: 14px;
+      margin-top: 28px;
+    }
+    .btn {
+      flex: 1;
+      padding: 14px 0;
+      border-radius: 14px;
+      font-size: 0.98rem;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: transparent;
+      color: #fff;
+    }
+    .btn.primary {
+      border: none;
+      background: linear-gradient(135deg, var(--accent-a), var(--accent-b));
+      box-shadow: 0 10px 26px var(--accent-glow-soft);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+
+  <div id="stage">
+    <div id="icon-stage">
+      <div id="icon-3d">
+        <div class="icon-glow"></div>
+        <div class="calendar">
+          <div class="calendar-top">
+            <div class="ring left"></div>
+            <div class="ring right"></div>
+          </div>
+          <div class="calendar-grid">
+            <span></span><span></span><span></span><span></span>
+            <span></span><span class="hi"></span><span class="hi"></span><span></span>
+            <span></span><span></span><span></span><span></span>
+          </div>
+        </div>
+        <div class="badge-check">
+          <svg id="badge-icon" viewBox="0 0 24 24" fill="none"><path d="M4 12.5L9.5 18L20 6" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <div id="card">
+      <div id="close-btn" onclick="window.close()">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M6 6L18 18M18 6L6 18" stroke="white" stroke-width="2.4" stroke-linecap="round"/></svg>
+      </div>
+      <div class="title-row">
+        <div class="mini-check">
+          <svg id="mini-icon" viewBox="0 0 24 24" fill="none"><path d="M4 12.5L9.5 18L20 6" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="title" id="title">Leave Approved! &#x1F389;</div>
+      </div>
+      <p class="subtitle" id="subtitle">
+        Your leave request for <b id="range">28 Nov &ndash; 30 Nov</b> has been approved.
+      </p>
+      <div class="btn-row">
+        <div class="btn" id="view-details-btn">View Details</div>
+        <div class="btn primary" id="dismiss-btn">Nice! &#x2713;</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STATUS_META = {
+      approved: {
+        path: '<path d="M4 12.5L9.5 18L20 6" stroke="{color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
+        title: 'Leave Approved! \u{1F389}',
+        verb: 'approved',
+        dismissLabel: 'Nice! ✓',
+      },
+      rejected: {
+        path: '<path d="M6 6L18 18M18 6L6 18" stroke="{color}" stroke-width="3" stroke-linecap="round"/>',
+        title: 'Leave Rejected',
+        verb: 'rejected',
+        dismissLabel: 'OK',
+      },
+      pending: {
+        path: '<circle cx="12" cy="12" r="8" stroke="{color}" stroke-width="2.2"/><path d="M12 7.5v5l3.2 2" stroke="{color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+        title: 'Leave Request Submitted',
+        verb: 'submitted and is awaiting approval',
+        dismissLabel: 'OK',
+      },
+    };
+
+    const params = new URLSearchParams(window.location.search);
+    const requestedStatus = (params.get('status') || 'approved').toLowerCase();
+    const status = STATUS_META[requestedStatus] ? requestedStatus : 'approved';
+    const meta = STATUS_META[status];
+
+    const employee = params.get('employee');
+    const leaveType = params.get('type');
+    const from = params.get('from');
+    const to = params.get('to');
+    const days = params.get('days');
+    const description = params.get('description');
+
+    document.body.dataset.status = status;
+    document.getElementById('title').textContent = meta.title;
+    document.getElementById('mini-icon').innerHTML = meta.path.replace(/{color}/g, 'white');
+    document.getElementById('badge-icon').innerHTML = meta.path.replace(/{color}/g, 'white');
+    document.getElementById('dismiss-btn').innerHTML = meta.dismissLabel;
+
+    if (from && to) {
+      document.getElementById('range').textContent = `${from} – ${to}`;
+    }
+
+    const subtitleEl = document.getElementById('subtitle');
+    if (description) {
+      subtitleEl.innerHTML = description;
+    } else {
+      const who = employee ? `${employee}'s` : 'Your';
+      subtitleEl.innerHTML = `${who} leave request for <b id="range">${from || '28 Nov'} &ndash; ${to || '30 Nov'}</b> has been ${meta.verb}.`;
+    }
+
+    const { ipcRenderer } = require('electron');
+
+    document.getElementById('dismiss-btn').addEventListener('click', () => window.close());
+    document.getElementById('view-details-btn').addEventListener('click', () => {
+      ipcRenderer.send('open-leave-details', {
+        status, employee, type: leaveType, from, to, days, description,
+      });
+      window.close();
+    });
+
+    const confetti = require('canvas-confetti');
+    const canvas = document.getElementById('confetti-canvas');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const myConfetti = confetti.create(canvas, { resize: true, useWorker: true });
+
+    function burst() {
+      myConfetti({
+        particleCount: 70,
+        spread: 100,
+        startVelocity: 35,
+        origin: { x: 0.5, y: 0.32 },
+        colors: ['#4ade80', '#22c55e', '#ffd166', '#ef476f', '#118ab2'],
+      });
+    }
+
+    // ---------- GSAP entrance (bounce-in), then confetti (approved only) + CSS loops take over ----------
+    const { gsap } = require('gsap');
+
+    gsap.set('#stage', { xPercent: -50, yPercent: -50, scale: 0.5, transformOrigin: '50% 50%' });
+    gsap.to('#stage', {
+      opacity: 1,
+      scale: 1,
+      duration: 1,
+      ease: 'back.out(1.7)',
+      delay: 0.1,
+      onComplete: () => {
+        if (status === 'approved') {
+          burst();
+          setInterval(burst, 2500);
+        }
+      },
+    });
+  </script>
+</body>
+</html>

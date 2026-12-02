@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RVS Media</title>
+  <style>
+    @font-face {
+      font-family: 'Pacifico';
+      src: url('../node_modules/@fontsource/pacifico/files/pacifico-latin-400-normal.woff2') format('woff2');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    * { box-sizing: border-box; }
+    body, html {
+      margin: 0;
+      overflow: hidden;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      font-family: 'Segoe UI', -apple-system, Roboto, sans-serif;
+    }
+    #confetti-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 4;
+      pointer-events: none;
+    }
+    #stage {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 2;
+      perspective: 1400px;
+    }
+
+    /* ---------- big gold/royal-blue title ---------- */
+    .laurel-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      opacity: 0;
+    }
+    .laurel {
+      font-size: 2.2rem;
+      filter: drop-shadow(0 0 10px rgba(251,191,36,0.7));
+    }
+    .hero-title {
+      font-family: 'Pacifico', 'Segoe Script', cursive;
+      font-size: 2.6rem;
+      line-height: 1.15;
+      text-align: center;
+      background: linear-gradient(135deg, #fde68a, #fbbf24 45%, #60a5fa 85%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 0 20px rgba(251,191,36,0.5));
+    }
+
+    /* ---------- 3D trophy scene + decor ---------- */
+    #icon-stage {
+      position: relative;
+      width: 520px;
+      height: 280px;
+      margin: -6px auto -55px;
+      perspective: 900px;
+      z-index: 2;
+    }
+    .pedestal-glow {
+      position: absolute;
+      bottom: 36px;
+      left: 50%;
+      width: 260px;
+      height: 56px;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(251,191,36,0.55), transparent 70%);
+      filter: blur(3px);
+      z-index: 0;
+    }
+    .pedestal-ring {
+      position: absolute;
+      bottom: 36px;
+      left: 50%;
+      width: 230px;
+      height: 54px;
+      border-radius: 50%;
+      border: 2px solid rgba(251,191,36,0.55);
+      box-shadow: 0 0 36px rgba(251,191,36,0.5), inset 0 0 28px rgba(96,165,250,0.3);
+      transform: translateX(-50%);
+      z-index: 0;
+    }
+    #trophy-scene {
+      position: absolute;
+      inset: 0;
+    }
+    .years-badge {
+      position: absolute;
+      left: 50%;
+      bottom: 108px;
+      transform: translateX(-50%);
+      text-align: center;
+      z-index: 2;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .years-number {
+      display: block;
+      font-size: 2.4rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, #fde68a, #fbbf24);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 0 18px rgba(251,191,36,0.4);
+      line-height: 1;
+    }
+    .years-label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: #cfe0ff;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    /* balloons (gold + royal blue) */
+    .balloon {
+      position: absolute;
+      width: 50px;
+      height: 64px;
+      border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+      animation: balloonFloat 3.4s ease-in-out infinite;
+      z-index: 1;
+      opacity: 0;
+    }
+    .balloon::after {
+      content: '';
+      position: absolute;
+      bottom: -44px;
+      left: 50%;
+      width: 1px;
+      height: 44px;
+      background: rgba(255,255,255,0.35);
+    }
+    .balloon.b1 { left: 4px;   bottom: 90px;  background: radial-gradient(circle at 35% 30%, #93c5fd, #1d4ed8); animation-delay: 0s; }
+    .balloon.b2 { left: 58px;  bottom: 138px; background: radial-gradient(circle at 35% 30%, #fde68a, #f59e0b); animation-delay: 0.6s; }
+    .balloon.b3 { right: 4px;  bottom: 90px;  background: radial-gradient(circle at 35% 30%, #fde68a, #f59e0b); animation-delay: 0.3s; }
+    .balloon.b4 { right: 58px; bottom: 138px; background: radial-gradient(circle at 35% 30%, #93c5fd, #1d4ed8); animation-delay: 0.9s; }
+    @keyframes balloonFloat {
+      0%, 100% { transform: translateY(0) rotate(-2deg); }
+      50%      { transform: translateY(-10px) rotate(2deg); }
+    }
+
+    /* golden gift boxes with shimmering ribbon */
+    .gift {
+      position: absolute;
+      bottom: 68px;
+      width: 54px;
+      height: 48px;
+      border-radius: 6px;
+      z-index: 1;
+      box-shadow: 0 10px 18px rgba(0,0,0,0.35);
+      background: linear-gradient(135deg, #1e40af, #1e3a8a);
+      opacity: 0;
+    }
+    .gift::before {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 9px;
+      background: linear-gradient(180deg, #fde68a, #fbbf24, #fde68a);
+      background-size: 100% 200%;
+      transform: translateX(-50%);
+      animation: ribbonShimmer 2.2s linear infinite;
+    }
+    .gift::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: -8px;
+      height: 9px;
+      background: linear-gradient(90deg, #fde68a, #fbbf24, #fde68a);
+      background-size: 200% 100%;
+      border-radius: 4px;
+      animation: ribbonShimmer 2.2s linear infinite;
+    }
+    @keyframes ribbonShimmer {
+      0%   { background-position: 0% 0%; }
+      100% { background-position: 100% 100%; }
+    }
+    .gift.g1 { left: 2px; }
+    .gift.g2 { right: 2px; }
+
+    /* small decorative calendar + checkmark (completed work-year marker) */
+    .mini-calendar {
+      position: absolute;
+      bottom: 46px;
+      left: 78px;
+      width: 70px;
+      height: 76px;
+      transform: scale(0.72);
+      transform-origin: bottom left;
+      z-index: 1;
+      opacity: 0;
+    }
+    .mini-calendar .body {
+      position: absolute;
+      inset: 0;
+      background: #eef3fb;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 12px 20px rgba(0,0,0,0.35);
+    }
+    .mini-calendar .top {
+      height: 20px;
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+    }
+    .mini-calendar .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      padding: 8px 7px;
+    }
+    .mini-calendar .grid span {
+      display: block;
+      height: 6px;
+      border-radius: 2px;
+      background: #d6e0f0;
+    }
+    .mini-calendar .badge {
+      position: absolute;
+      bottom: -6px;
+      right: -10px;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #fde68a, #f59e0b);
+      box-shadow: 0 0 16px rgba(251,191,36,0.8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .mini-calendar .badge svg { width: 15px; height: 15px; }
+
+    /* ---------- card ---------- */
+    #card {
+      position: relative;
+      width: 580px;
+      max-width: 90vw;
+      padding: 40px 36px 32px;
+      border-radius: 24px;
+      color: #fff;
+      background: linear-gradient(180deg, rgba(10,18,36,0.96), rgba(6,10,24,0.98));
+      border: 1.5px solid rgba(251,191,36,0.4);
+      box-shadow: 0 0 90px rgba(37,99,235,0.28), 0 30px 70px rgba(0,0,0,0.55);
+      text-align: center;
+      transform-style: preserve-3d;
+      opacity: 0;
+    }
+    .card-settled {
+      animation: cardTilt 4.5s ease-in-out infinite;
+    }
+    @keyframes cardTilt {
+      0%, 100% { transform: rotateX(2deg) rotateY(-3deg) translateY(0px); }
+      50%      { transform: rotateX(-2deg) rotateY(3deg) translateY(-8px); }
+    }
+    #close-btn {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.07);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 2;
+    }
+    #close-btn:hover { background: rgba(255,255,255,0.16); }
+    #close-btn svg { width: 14px; height: 14px; pointer-events: none; }
+
+    .card-greeting {
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: rgba(255,255,255,0.82);
+    }
+    .card-name {
+      font-size: 2rem;
+      font-weight: 800;
+      margin-top: 2px;
+      background: linear-gradient(135deg, #fde68a, #93c5fd);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .card-designation {
+      margin-top: 4px;
+      font-size: 0.9rem;
+      color: rgba(255,255,255,0.5);
+      display: none;
+    }
+    .subtitle {
+      margin: 14px 0 0;
+      color: rgba(255,255,255,0.78);
+      font-size: 1.02rem;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+
+  <div id="stage">
+    <div class="laurel-row" id="laurel-row">
+      <span class="laurel">&#x1F3C6;</span>
+      <div class="hero-title">Happy Work<br>Anniversary!</div>
+      <span class="laurel">&#x1F3C6;</span>
+    </div>
+
+    <div id="icon-stage">
+      <div class="pedestal-glow"></div>
+      <div class="pedestal-ring"></div>
+
+      <div class="balloon b1"></div>
+      <div class="balloon b2"></div>
+      <div class="balloon b3"></div>
+      <div class="balloon b4"></div>
+      <div class="gift g1"></div>
+      <div class="gift g2"></div>
+
+      <div class="mini-calendar" id="mini-calendar">
+        <div class="body">
+          <div class="top"></div>
+          <div class="grid">
+            <span></span><span></span><span></span><span></span>
+            <span style="background:linear-gradient(135deg,#60a5fa,#1d4ed8)"></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span>
+          </div>
+        </div>
+        <div class="badge">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5L9.5 18L20 6" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+      </div>
+
+      <!-- real Three.js glass trophy -->
+      <div id="trophy-scene"></div>
+
+      <div class="years-badge" id="years-badge">
+        <span class="years-number" id="years-number">0</span>
+        <span class="years-label">Years</span>
+      </div>
+    </div>
+
+    <div id="card">
+      <div id="close-btn" onclick="closeWindow()">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M6 6L18 18M18 6L6 18" stroke="white" stroke-width="2.4" stroke-linecap="round"/></svg>
+      </div>
+
+      <div class="card-greeting">&#x1F389; Congratulations,</div>
+      <div class="card-name" id="employee-name">Team Member</div>
+      <div class="card-designation" id="designation"></div>
+      <p class="subtitle" id="subtitle">Thank you for being a valued part of our journey. Your dedication, hard work and positive attitude make a real difference! &#x1F64F;</p>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const name = params.get('name');
+    const designation = params.get('designation');
+    const message = params.get('message');
+    const joinDate = params.get('joinDate');
+    let years = parseInt(params.get('years') || '', 10);
+    if (!Number.isFinite(years)) {
+      if (joinDate) {
+        const diffMs = Date.now() - new Date(joinDate).getTime();
+        years = Math.max(1, Math.floor(diffMs / (1000 * 60 * 60 * 24 * 365.25)));
+      } else {
+        years = 1;
+      }
+    }
+
+    if (name) document.getElementById('employee-name').textContent = name;
+    if (designation) {
+      const d = document.getElementById('designation');
+      d.textContent = designation;
+      d.style.display = 'block';
+    }
+    if (message) {
+      document.getElementById('subtitle').textContent = message;
+    } else {
+      document.getElementById('subtitle').textContent =
+        `Thank you for being a valued part of our journey for ${years} wonderful year${years === 1 ? '' : 's'}. Your dedication, hard work and positive attitude make a real difference! \u{1F64F}`;
+    }
+
+    function closeWindow() {
+      if (window.__annivCleanup) {
+        try { window.__annivCleanup(); } catch (e) { /* ignore */ }
+      }
+      window.close();
+    }
+
+    const confetti = require('canvas-confetti');
+    const canvas = document.getElementById('confetti-canvas');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    const myConfetti = confetti.create(canvas, { resize: true, useWorker: true });
+
+    function burst() {
+      myConfetti({
+        particleCount: 90,
+        spread: 110,
+        startVelocity: 38,
+        origin: { x: 0.5, y: 0.32 },
+        colors: ['#fbbf24', '#fde68a', '#f59e0b', '#60a5fa', '#1d4ed8', '#ffffff'],
+      });
+    }
+
+    const { gsap } = require('gsap');
+
+    // ---------- real 3D scene: glass gem trophy on a gold pedestal ----------
+    async function launchTrophy3D(container) {
+      const THREE = await import('../node_modules/three/build/three.module.js');
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+      camera.position.set(0, 1.2, 7.2);
+      camera.lookAt(0, 0.2, 0);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setClearColor(0x000000, 0);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 1.6));
+      const goldLight = new THREE.PointLight(0xffd166, 90, 30);
+      goldLight.position.set(2, 4, 5);
+      scene.add(goldLight);
+      const blueLight = new THREE.PointLight(0x4f7dff, 60, 30);
+      blueLight.position.set(-3, 2, 4);
+      scene.add(blueLight);
+
+      const trophy = new THREE.Group();
+      scene.add(trophy);
+
+      const pedestal = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.1, 1.25, 0.35, 48),
+        new THREE.MeshStandardMaterial({ color: 0xf3c04c, metalness: 0.7, roughness: 0.25 })
+      );
+      pedestal.position.y = -0.55;
+      trophy.add(pedestal);
+
+      const pedestalRim = new THREE.Mesh(
+        new THREE.TorusGeometry(1.1, 0.05, 16, 48),
+        new THREE.MeshStandardMaterial({ color: 0xfde68a, metalness: 0.8, roughness: 0.2 })
+      );
+      pedestalRim.rotation.x = Math.PI / 2;
+      pedestalRim.position.y = -0.38;
+      trophy.add(pedestalRim);
+
+      const gem = new THREE.Mesh(
+        new THREE.OctahedronGeometry(1, 0),
+        new THREE.MeshPhysicalMaterial({
+          color: 0x7fb4ff,
+          transparent: true,
+          opacity: 0.55,
+          roughness: 0.1,
+          metalness: 0,
+          clearcoat: 1,
+        })
+      );
+      gem.scale.set(0.95, 1.3, 0.95);
+      gem.position.y = 0.55;
+      trophy.add(gem);
+
+      const gemEdges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(gem.geometry),
+        new THREE.LineBasicMaterial({ color: 0xfde68a })
+      );
+      gemEdges.scale.copy(gem.scale);
+      gemEdges.position.copy(gem.position);
+      trophy.add(gemEdges);
+
+      // gold sparkle particles
+      const sparkles = new THREE.BufferGeometry();
+      const positions = [];
+      for (let i = 0; i < 120; i++) {
+        positions.push((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 5, (Math.random() - 0.5) * 5);
+      }
+      sparkles.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      const sparklePoints = new THREE.Points(sparkles, new THREE.PointsMaterial({ color: 0xfde68a, size: 0.04 }));
+      scene.add(sparklePoints);
+
+      trophy.scale.set(0, 0, 0);
+      trophy.position.y = -1.5;
+
+      let animationId;
+      function animate() {
+        animationId = requestAnimationFrame(animate);
+        sparklePoints.rotation.y += 0.0007;
+        renderer.render(scene, camera);
+      }
+      animate();
+
+      return {
+        trophy,
+        startIdle: () => {
+          gsap.to(trophy.position, { y: 0.15, duration: 1.6, repeat: -1, yoyo: true, ease: 'sine.inOut' });
+          gsap.to(trophy.rotation, { y: Math.PI * 2, duration: 8, repeat: -1, ease: 'none' });
+        },
+        cleanup: () => {
+          cancelAnimationFrame(animationId);
+          renderer.dispose();
+          if (container.contains(renderer.domElement)) container.removeChild(renderer.domElement);
+          scene.traverse((obj) => {
+            obj.geometry?.dispose();
+            if (obj.material) {
+              (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach((m) => m.dispose());
+            }
+          });
+        },
+      };
+    }
+
+    // ---------- staged celebration sequence ----------
+    async function playSequence() {
+      let trophyHandle = null;
+      try {
+        trophyHandle = await launchTrophy3D(document.getElementById('trophy-scene'));
+      } catch (err) {
+        console.error('Trophy 3D scene failed to init:', err);
+      }
+
+      const tl = gsap.timeline();
+
+      // 0 - 1s: title fades in with golden glow
+      tl.to('#laurel-row', { opacity: 1, duration: 0.8, ease: 'power1.out' });
+
+      // 1 - 2s: trophy rises
+      if (trophyHandle) {
+        tl.to(trophyHandle.trophy.scale, { x: 1, y: 1, z: 1, duration: 0.9, ease: 'back.out(1.6)' }, 0.9);
+        tl.to(trophyHandle.trophy.position, { y: 0, duration: 0.9, ease: 'back.out(1.6)' }, '<');
+      }
+
+      // 2 - 3s: years counter animates
+      tl.to('#years-badge', { opacity: 1, duration: 0.3 }, 1.9);
+      const counter = { val: 0 };
+      tl.to(counter, {
+        val: years,
+        duration: 0.9,
+        ease: 'power1.out',
+        onUpdate: () => {
+          document.getElementById('years-number').textContent = Math.round(counter.val);
+        },
+      }, 2.0);
+
+      // 3 - 4s: balloons, gifts and the calendar appear
+      tl.to('.balloon, .gift, #mini-calendar', {
+        opacity: 1,
+        duration: 0.6,
+        stagger: 0.08,
+        ease: 'power1.out',
+      }, 3.0);
+
+      // 4 - 4.5s: confetti explosion
+      tl.call(() => {
+        burst();
+        setInterval(burst, 2600);
+      }, null, 4.0);
+
+      // 5 - 6s: greeting card enters (slide + bounce)
+      tl.fromTo('#card',
+        { opacity: 0, y: 50, scale: 0.85 },
+        { opacity: 1, y: 0, scale: 1, duration: 1, ease: 'back.out(1.6)' },
+        5.0
+      );
+      tl.call(() => {
+        document.getElementById('card').classList.add('card-settled');
+        if (trophyHandle) trophyHandle.startIdle();
+      });
+    }
+
+    playSequence();
+  </script>
+</body>
+</html>

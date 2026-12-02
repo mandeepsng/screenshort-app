@@ -76,6 +76,41 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  const authorizeBtn = document.getElementById('authorize-btn');
+  const authorizeStatus = document.getElementById('authorize-status');
+  const authorizeStatusText = document.getElementById('authorize-status-text');
+  const authorizeCancel = document.getElementById('authorize-cancel');
+
+  if (authorizeBtn) {
+    authorizeBtn.addEventListener('click', () => {
+      ipcRenderer.send('authorize-start');
+    });
+  }
+
+  if (authorizeCancel) {
+    authorizeCancel.addEventListener('click', (event) => {
+      event.preventDefault();
+      ipcRenderer.send('authorize-cancel');
+      if (authorizeStatus) authorizeStatus.style.display = 'none';
+      if (authorizeBtn) authorizeBtn.removeAttribute('disabled');
+    });
+  }
+
+  ipcRenderer.on('authorize-status', (payload) => {
+    if (!authorizeStatus) return;
+
+    if (payload.status === 'waiting') {
+      authorizeStatus.style.display = 'block';
+      if (authorizeStatusText) authorizeStatusText.textContent = 'Waiting for you to authorize in your browser…';
+      if (authorizeBtn) authorizeBtn.setAttribute('disabled', true);
+    } else if (payload.status === 'expired' || payload.status === 'error') {
+      if (authorizeStatusText) authorizeStatusText.textContent = payload.message || 'Request expired — please try again.';
+      if (authorizeBtn) authorizeBtn.removeAttribute('disabled');
+      setTimeout(() => { authorizeStatus.style.display = 'none'; }, 4000);
+    }
+    // on 'approved' the app relaunches itself (handleLoginSuccess), so no UI update needed here
+  });
+
   const logout = document.getElementById('logout');
   if(logout){
       logout.addEventListener('click', (event) => {

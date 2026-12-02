@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RVS Media</title>
+  <style>
+    @font-face {
+      font-family: 'Pacifico';
+      src: url('../node_modules/@fontsource/pacifico/files/pacifico-latin-400-normal.woff2') format('woff2');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    * { box-sizing: border-box; }
+    body, html {
+      margin: 0;
+      overflow: hidden;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      font-family: 'Segoe UI', -apple-system, Roboto, sans-serif;
+    }
+    #confetti-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 4;
+      pointer-events: none;
+    }
+    #stage {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 2;
+      perspective: 1400px;
+      opacity: 0;
+    }
+
+    .hero-title {
+      font-family: 'Pacifico', 'Segoe Script', cursive;
+      font-size: 2.6rem;
+      line-height: 1.1;
+      text-align: center;
+      background: linear-gradient(135deg, #5eead4, #06b6d4 55%, #0ea5e9);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 0 20px rgba(6,182,212,0.5));
+      margin-bottom: -34px;
+      position: relative;
+      z-index: 2;
+    }
+
+    /* ---------- floating clock icon ---------- */
+    #icon-stage {
+      position: relative;
+      width: 300px;
+      height: 210px;
+      margin: 0 auto -62px;
+      perspective: 900px;
+      z-index: 2;
+    }
+    #icon-3d {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      animation: float 3.2s ease-in-out infinite;
+    }
+    @keyframes float {
+      0%, 100% { transform: rotateX(10deg) rotateY(-12deg) translateY(0px); }
+      50%      { transform: rotateX(10deg) rotateY(12deg) translateY(-16px); }
+    }
+    .icon-glow {
+      position: absolute;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 240px;
+      height: 44px;
+      background: radial-gradient(ellipse at center, rgba(6,182,212,0.6), transparent 70%);
+      filter: blur(3px);
+      z-index: 0;
+    }
+    .clock {
+      position: absolute;
+      bottom: 36px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 140px;
+      height: 140px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #ecfeff, #a5f3fc 60%, #67e8f9);
+      box-shadow: 0 25px 40px rgba(0,0,0,0.45), inset 0 0 0 6px rgba(8,145,178,0.5);
+    }
+    .tick {
+      position: absolute;
+      width: 3px;
+      height: 10px;
+      background: #0e7490;
+      left: 50%;
+      top: 8px;
+      transform-origin: 50% 62px;
+      border-radius: 2px;
+    }
+    .hand {
+      position: absolute;
+      left: 50%;
+      bottom: 50%;
+      background: #0e7490;
+      border-radius: 3px;
+      transform-origin: 50% 100%;
+    }
+    .hand.hour {
+      width: 5px;
+      height: 36px;
+      transform: translateX(-50%) rotate(205deg); /* ~7 o'clock */
+    }
+    .hand.minute {
+      width: 4px;
+      height: 50px;
+      background: #164e63;
+      transform: translateX(-50%) rotate(0deg); /* on the hour */
+    }
+    .clock-center {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #164e63;
+      transform: translate(-50%, -50%);
+    }
+    .badge-check {
+      position: absolute;
+      bottom: 18px;
+      right: -4px;
+      width: 66px;
+      height: 66px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #5eead4, #0d9488);
+      box-shadow:
+        0 0 34px rgba(13,148,136,0.85),
+        inset 0 -6px 10px rgba(0,0,0,0.25),
+        inset 0 6px 10px rgba(255,255,255,0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: translateZ(30px);
+    }
+    .badge-check svg { width: 32px; height: 32px; }
+
+    /* ---------- card ---------- */
+    #card {
+      position: relative;
+      width: 560px;
+      max-width: 90vw;
+      padding: 44px 36px 32px;
+      border-radius: 24px;
+      color: #fff;
+      background: linear-gradient(180deg, rgba(8,28,32,0.96), rgba(4,16,18,0.98));
+      border: 1.5px solid rgba(45,212,191,0.45);
+      box-shadow: 0 0 90px rgba(6,182,212,0.22), 0 30px 70px rgba(0,0,0,0.55);
+      text-align: center;
+      transform-style: preserve-3d;
+      animation: cardTilt 4.5s ease-in-out infinite;
+    }
+    @keyframes cardTilt {
+      0%, 100% { transform: rotateX(2deg) rotateY(-3deg) translateY(0px); }
+      50%      { transform: rotateX(-2deg) rotateY(3deg) translateY(-8px); }
+    }
+    #close-btn {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.07);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    #close-btn:hover { background: rgba(255,255,255,0.16); }
+    #close-btn svg { width: 14px; height: 14px; pointer-events: none; }
+
+    .card-greeting {
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: rgba(255,255,255,0.8);
+    }
+    .card-name {
+      font-size: 1.7rem;
+      font-weight: 800;
+      margin-top: 2px;
+      background: linear-gradient(135deg, #5eead4, #38bdf8);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .hours-row {
+      margin-top: 18px;
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 10px;
+    }
+    .hours-value {
+      font-size: 2.6rem;
+      font-weight: 800;
+      color: #fff;
+      text-shadow: 0 0 18px rgba(45,212,191,0.5);
+    }
+    .hours-label {
+      font-size: 1rem;
+      font-weight: 600;
+      color: rgba(255,255,255,0.6);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .subtitle {
+      margin: 14px 0 0;
+      color: rgba(255,255,255,0.75);
+      font-size: 1.02rem;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+
+  <div id="stage">
+    <div class="hero-title">Today's Summary</div>
+
+    <div id="icon-stage">
+      <div id="icon-3d">
+        <div class="icon-glow"></div>
+        <div class="clock">
+          <div class="tick" style="transform: translateX(-50%) rotate(0deg);"></div>
+          <div class="tick" style="transform: translateX(-50%) rotate(30deg);"></div>
+          <div class="tick" style="transform: translateX(-50%) rotate(60deg);"></div>
+          <div class="tick" style="transform: translateX(-50%) rotate(90deg);"></div>
+          <div class="tick" style="transform: translateX(-50%) rotate(120deg);"></div>
+          <div class="tick" style="transform: translateX(-50%) rotate(150deg);"></div>
+          <div class="tick" style="transform: translateX(-50%) rotate(180deg);"></div>
+          <div class="tick" style="transform: translateX(-50%) rotate(210deg);"></div>
+          <div class="tick" style="transform: translateX(-50%) rotate(240deg);"></div>
+          <div class="tick" style="transform: translateX(-50%) rotate(270deg);"></div>
+          <div class="tick" style="transform: translateX(-50%) rotate(300deg);"></div>
+          <div class="tick" style="transform: translateX(-50%) rotate(330deg);"></div>
+          <div class="hand hour"></div>
+          <div class="hand minute"></div>
+          <div class="clock-center"></div>
+        </div>
+        <div class="badge-check">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5L9.5 18L20 6" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <div id="card">
+      <div id="close-btn" onclick="window.close()">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M6 6L18 18M18 6L6 18" stroke="white" stroke-width="2.4" stroke-linecap="round"/></svg>
+      </div>
+
+      <div class="card-greeting">&#x1F44B; Hi</div>
+      <div class="card-name" id="employee-name">Team Member</div>
+
+      <div class="hours-row">
+        <span class="hours-value" id="hours-value">0h 0m</span>
+        <span class="hours-label">worked today</span>
+      </div>
+
+      <p class="subtitle" id="subtitle">That's your active working time today, idle time excluded. Great job — see you tomorrow! &#x1F44F;</p>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const name = params.get('name');
+    const hours = params.get('hours');
+    const message = params.get('message');
+
+    if (name) document.getElementById('employee-name').textContent = name;
+    if (hours) document.getElementById('hours-value').textContent = hours;
+    if (message) document.getElementById('subtitle').textContent = message;
+
+    const confetti = require('canvas-confetti');
+    const canvas = document.getElementById('confetti-canvas');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    const myConfetti = confetti.create(canvas, { resize: true, useWorker: true });
+
+    function burst() {
+      myConfetti({
+        particleCount: 50,
+        spread: 90,
+        startVelocity: 28,
+        origin: { x: 0.5, y: 0.35 },
+        colors: ['#5eead4', '#06b6d4', '#38bdf8', '#a5f3fc'],
+      });
+    }
+
+    const { gsap } = require('gsap');
+    gsap.set('#stage', { xPercent: -50, yPercent: -50, scale: 0.5, transformOrigin: '50% 50%' });
+    gsap.to('#stage', {
+      opacity: 1,
+      scale: 1,
+      duration: 1,
+      ease: 'back.out(1.7)',
+      delay: 0.1,
+      onComplete: () => {
+        burst();
+      },
+    });
+  </script>
+</body>
+</html>

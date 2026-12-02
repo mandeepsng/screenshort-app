@@ -1,8 +1,9 @@
-const { app, powerMonitor, session  } = require('electron');
+const { app, powerMonitor, session, ipcMain } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const state = require('./state');
 const { getUserData, getToken, userExists, uploadTimeline } = require('./functions/auth');
+const notificationState = require('./functions/notification-state');
 const config = require('./config');
 
 let startTime;
@@ -12,8 +13,6 @@ let productiveTime = 0;
 let elapsedMinutes = 0;
 let isIdle = false;
 let timelineData = [];
-// var apiurl = 'https://track360.rvsmedia.com';
-// var apiurl = 'http://erp.test';
 let logFilePath = path.join(app.getPath('userData'), 'elapsedTime.log');
 
 const tempDir = app.getPath('temp');
@@ -26,6 +25,26 @@ var trackingPath = path.join(appTempDir, 'tracking.json');
 
 // activityTracker.init();
 
+// The timeline-upload call above already hits the server every minute, so the backend
+// piggybacks any pending leave notifications on that same response (`notifications: [...]`)
+// instead of us polling a separate endpoint — same API call volume as before.
+//
+// This always emits (even with an empty array) so main.js's "was the agent away?" gap check
+// (notificationState.lastSeenAt) gets refreshed every single tick, not only on ticks that
+// happen to carry a notification — otherwise a long stretch with nothing to show would look
+// like the agent had been closed, incorrectly triggering the 2h "returning from leave" delay
+// the next time a real notification did arrive.
+function handlePendingNotifications(responseData) {
+  // The backend returns the notifications as the response body directly (a bare array),
+  // not wrapped as `{ notifications: [...] }` — handle both shapes defensively.
+  let notifications = [];
+  if (Array.isArray(responseData)) {
+    notifications = responseData;
+  } else if (Array.isArray(responseData?.notifications)) {
+    notifications = responseData.notifications;
+  }
+  ipcMain.emit('pending-notifications', null, notifications);
+}
 
 function startTimer() {
   startTime = Date.now();
@@ -107,7 +126,10 @@ function startTimer() {
       try {
         // const response = await axios.post('YOUR_API_ENDPOINT', formattedTime);
         writeLogFile(`elapsedMinutes inside try : ${elapsedMinutes} minutes`);
-        uploadTimeline(null, timelineApiurl, elapsedMinutes);
+        const pendingAckIds = notificationState.getPendingAckIds();
+        const timelineResponse = await uploadTimeline(null, timelineApiurl, elapsedMinutes, pendingAckIds);
+        if (timelineResponse) notificationState.clearPendingAcks(pendingAckIds);
+        handlePendingNotifications(timelineResponse);
         // console.log('API Response:', response.data);
       } catch (error) {
         console.error('Error posting to API:', error.message);
@@ -247,10 +269,13 @@ function resumeTimer() {
       // new code end
 
       // Post the time data to an API
-      var timelineApiurl = `${apiurl}/api/timieline_store`;
+      var timelineApiurl = `${config.API_URL}/api/timieline_store`;
       try {
         // const response = await axios.post('YOUR_API_ENDPOINT', formattedTime);
-        uploadTimeline([{}], timelineApiurl, elapsedMinutes);
+        const pendingAckIds = notificationState.getPendingAckIds();
+        const timelineResponse = await uploadTimeline([{}], timelineApiurl, elapsedMinutes, pendingAckIds);
+        if (timelineResponse) notificationState.clearPendingAcks(pendingAckIds);
+        handlePendingNotifications(timelineResponse);
 
         // console.log('API Response:', response.data);
       } catch (error) {

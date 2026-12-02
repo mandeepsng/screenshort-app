@@ -88,13 +88,24 @@
 									<button class="btn btn-primary" id="submit" type="submit">Login</button>
                   <!-- <button type="submit" id="submit">Login</button> -->
 								</div>
-								
+
 								<div class="login-or">
 									<span class="or-line"></span>
-									
+
 								</div>
+
+								<div class="d-grid">
+									<button class="btn btn-outline-primary" id="authorize-btn" type="button">Authorize</button>
+								</div>
+
+								<div id="authorize-status" class="text-center mt-3" style="display: none;">
+									<span class="spinner-border spinner-border-sm me-2" role="status"></span>
+									<span id="authorize-status-text">Waiting for you to authorize in your browser&hellip;</span>
+									<div class="mt-2"><a href="#" id="authorize-cancel">Cancel</a></div>
+								</div>
+
 								<!-- Social Login -->
-								
+
 								<!-- /Social Login -->
 							</form>
 						</div>
