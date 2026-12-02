@@ -62,7 +62,8 @@
         {
           "provider": "github",
           "owner": "mandeepsng",
-          "repo": "screenshort-app"
+          "repo": "screenshort-app",
+          "releaseType": "draft"
         }
       ]
     },
@@ -101,7 +102,8 @@
       {
         "provider": "github",
         "owner": "mandeepsng",
-        "repo": "screenshort-app"
+        "repo": "screenshort-app",
+        "releaseType": "draft"
       }
     ]
   }

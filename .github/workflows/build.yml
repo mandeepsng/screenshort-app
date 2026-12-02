@@ -7,6 +7,11 @@ on:
   pull_request:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish a draft GitHub Release with this build? (installers only otherwise)'
+        type: boolean
+        default: false
 
 # Cancel an older in-progress run on the same branch/tag when a new one starts.
 concurrency:
@@ -37,11 +42,13 @@ jobs:
       # electron-builder's own "onTag" auto-detection of "was this triggered by a tag
       # push" doesn't reliably work against GitHub Actions on this electron-builder
       # version (23.6.0) — it silently built without publishing even on a real tag
-      # push with a matching version. Deciding this ourselves from github.ref_type is
-      # explicit and doesn't depend on that detection: "always" publish on a tag push,
-      # "never" on a plain branch push or PR.
+      # push with a matching version. Deciding this ourselves is explicit and doesn't
+      # depend on that detection: publish on a tag push, or when manually triggered
+      # with the "publish" checkbox on; a plain branch push, PR, or unchecked manual
+      # run just builds (releaseType: draft in package.json means even a publish here
+      # creates a draft, not a public release — someone still clicks "Publish" on it).
       - name: Build Windows installer
-        run: npm run build:win -- --publish ${{ github.ref_type == 'tag' && 'always' || 'never' }}
+        run: npm run build:win -- --publish ${{ (github.ref_type == 'tag' || github.event.inputs.publish == 'true') && 'always' || 'never' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -75,7 +82,7 @@ jobs:
         run: touch .env
 
       - name: Build Linux packages (.deb + .AppImage)
-        run: npm run build:linux -- --publish ${{ github.ref_type == 'tag' && 'always' || 'never' }}
+        run: npm run build:linux -- --publish ${{ (github.ref_type == 'tag' || github.event.inputs.publish == 'true') && 'always' || 'never' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -104,7 +111,7 @@ jobs:
         run: npm ci
 
       - name: Build macOS dmg
-        run: npm run build:mac -- --publish ${{ github.ref_type == 'tag' && 'always' || 'never' }}
+        run: npm run build:mac -- --publish ${{ (github.ref_type == 'tag' || github.event.inputs.publish == 'true') && 'always' || 'never' }}
         env:
           # No code-signing certificate is configured for this project (see
           # PROJECT_OVERVIEW.md), so disable electron-builder's automatic
