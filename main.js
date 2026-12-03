@@ -1,4 +1,4 @@
-const { app, BrowserWindow, desktopCapturer, screen, ipcMain, Menu, Tray , powerMonitor , Notification, globalShortcut, shell , dialog   } = require('electron')
+const { app, BrowserWindow, desktopCapturer, screen, ipcMain, Menu, Tray , powerMonitor , Notification, globalShortcut, shell , dialog, nativeImage   } = require('electron')
 const electronPath = require('electron'); // Path to Electron
 const { autoUpdater } = require('electron-updater');
 const fs = require('fs')
@@ -1098,8 +1098,13 @@ console.log('User is ' + first_name);
         // if(!tray){
 
           const iconPath = path.join(__dirname, 'assets/icon.png');
-          
-          tray = new Tray(iconPath)
+          // assets/icon.png is the full 512x512 app icon - macOS menu bar
+          // icons need to be ~16-22px, feeding it the full-size image causes
+          // garbled/oversized rendering in the tray. Resize to a standard
+          // tray icon size for a clean render on all platforms.
+          const trayIcon = nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 });
+
+          tray = new Tray(trayIcon)
           
           tray.on('click', () =>{
             shell.openExternal(`${config.API_URL}/user-view/${userData.apiResponse.token}`);
