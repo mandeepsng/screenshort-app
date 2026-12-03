@@ -651,12 +651,8 @@ console.log('User is ' + first_name);
         query: next.opts || {},
       });
 
-      const autoCloseTimer = setTimeout(() => {
-        if (!win.isDestroyed()) win.close();
-      }, 30000);
-
+      // No auto-close timer - these stay open until the user closes them.
       win.on('closed', () => {
-        clearTimeout(autoCloseTimer);
         if (activeNotificationWindow === win) activeNotificationWindow = null;
         // breathing room before the next queued notification appears, so a burst of
         // several (e.g. a handful of leave updates at once) doesn't feel like one is
@@ -689,10 +685,7 @@ console.log('User is ' + first_name);
       mainWindow = win;
       win.loadFile(path.join(__dirname, 'notifications', file), { query: opts || {} });
 
-      const autoCloseTimer = setTimeout(() => {
-        if (!win.isDestroyed()) win.close();
-      }, 30000);
-      win.on('closed', () => clearTimeout(autoCloseTimer));
+      // No auto-close timer - stays open until the user closes it.
 
       return win;
     }
