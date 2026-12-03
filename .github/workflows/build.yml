@@ -113,11 +113,18 @@ jobs:
       - name: Build macOS dmg
         run: npm run build:mac -- --publish ${{ (github.ref_type == 'tag' || github.event.inputs.publish == 'true') && 'always' || 'never' }}
         env:
-          # No code-signing certificate is configured for this project (see
-          # PROJECT_OVERVIEW.md), so disable electron-builder's automatic
-          # keychain/identity discovery instead of letting the build fail
-          # looking for a certificate that doesn't exist. Output is unsigned.
+          # CSC_LINK/CSC_KEY_PASSWORD and the APPLE_* notarization vars come
+          # from repo secrets (see docs/macos-signing.md). When those secrets
+          # aren't set yet these env vars are empty, CSC_LINK is ignored, and
+          # CSC_IDENTITY_AUTO_DISCOVERY: false stops electron-builder from
+          # searching for a keychain identity that doesn't exist on this
+          # runner - so the build still succeeds unsigned, same as before.
           CSC_IDENTITY_AUTO_DISCOVERY: false
+          CSC_LINK: ${{ secrets.MAC_CERTIFICATE_P12_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload macOS build artifacts

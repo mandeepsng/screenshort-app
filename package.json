@@ -16,6 +16,7 @@
   "author": "Mandeep Singh <mandeep@rvsmedia.com>",
   "license": "ISC",
   "devDependencies": {
+    "@electron/notarize": "^2.5.0",
     "electron": "^24.1.2",
     "electron-builder": "^23.6.0",
     "electron-packager": "^17.1.1",
@@ -49,8 +50,14 @@
       "target": [
         "dmg"
       ],
-      "icon": "assets/icon.png"
+      "icon": "assets/icon.png",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "notarize": false
     },
+    "afterSign": "build/notarize.js",
     "win": {
       "target": [
         "nsis",
