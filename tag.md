@@ -19,3 +19,10 @@ git push origin master
 # 4. Ab tag banao isi commit pe (jahan version already 2.0.4 hai) aur push karo (ye PUBLISH trigger karega)
 git tag v2.0.4
 git push origin v2.0.4
+
+
+## OR 
+
+npm version patch   # 2.0.4 → 2.0.5 (package.json version update karta hai)
+git push origin master
+git push origin v2.0.5   # ye tag push karega

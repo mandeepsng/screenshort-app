@@ -368,7 +368,7 @@ async function syncUserData()
     user.apiResponse = response.data;
 
     fs.writeFileSync(dataFilePath, JSON.stringify(user, null, 2));
-    LoginNotification('Data Sync', {});
+    LoginNotification('Data Sync', 'Your data has been synced successfully.');
 
     closeAllWindows();
     readUserData();

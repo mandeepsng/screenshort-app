@@ -138,15 +138,23 @@ function startTimer() {
       console.log(`Elapsed time: ${elapsedMinutes} minutes, Date: ${formattedTime.date}`);
     }
 
-    // Check if the date has changed
+    // Check if the date has changed. Built the same way as formattedTime.date
+    // above (not toLocaleDateString(), which formats D/M vs M/D depending on
+    // the OS locale and so never reliably matched the stored date).
     const currentTime = new Date();
-    const formattedCurrentDate = currentTime.toLocaleDateString();
+    const formattedCurrentDate = `${currentTime.getMonth() + 1}/${currentTime.getDate()}/${currentTime.getFullYear()}`;
     if (timelineData.length > 0 && timelineData[0].date !== formattedCurrentDate) {
       // Dates do not match, delete the log file
       fs.unlinkSync(logFilePath);
       console.log('Date has changed. Log file deleted.');
       elapsedMinutes = 0; // Reset the elapsed minutes
       timelineData = []; // Reset the timeline data
+      // Also reset startTime - otherwise the app being left running across
+      // midnight (no restart) means the new day's first entry is seeded with
+      // elapsedTime since the ORIGINAL startTime (yesterday), e.g. 20+ hours,
+      // instead of starting fresh - this is what caused some users to see
+      // 23h+ logged time while users who restart the app daily saw normal ~8h.
+      startTime = Date.now();
     }
 
     // Update idle and productive times
