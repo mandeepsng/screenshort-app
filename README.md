@@ -17,37 +17,33 @@ As of the `build/linux/after-install.sh` maintainer script, installing the `.deb
 
 Uninstalling (`sudo apt remove track-360`) removes the autostart entry and the self-heal service via `build/linux/after-remove.sh`, but intentionally leaves the Wayland setting as-is since other apps on the machine may now depend on the X11 session.
 
-### .AppImage (manual setup still required)
+### .AppImage (needed for auto-update — see note below)
 
-AppImages have no install/uninstall hooks, so the steps below must still be run by hand on each machine:
+**One-time prerequisite on Ubuntu 22.04+:** AppImage's own runtime needs `libfuse2` installed on the machine just to *launch* at all — without it the AppImage exits immediately with "AppImages require FUSE to run" before any of Track-360's own code even runs, so this can't be fixed by the app itself. Install it once per machine:
+
+```
+sudo apt install libfuse2t64 || sudo apt install libfuse2
+```
+
+(Ubuntu 24.04+ uses the `libfuse2t64` package name; older releases use `libfuse2` — the command above tries the newer name first and falls back automatically. This has been confirmed to still be required as of electron-builder 26's AppImage runtime — there is no bundling workaround.)
+
+Then:
 
 ```
 chmod a+x ./Track-360_<version>.AppImage
 ./Track-360_<version>.AppImage
 ```
 
-1. Install scrot: `sudo apt-get install scrot`
-2. Create the autostart entry:
+On first run, Track-360 now sets up `scrot` (prompting once via a GUI password prompt if it's missing) and its own login autostart entry **by itself** — no manual steps needed for those anymore, unlike earlier versions.
 
-   ```bash
-   #!/bin/bash
-   DESKTOP_FILE_CONTENT="[Desktop Entry]
-   Type=Application
-   Name=Track-360
-   Exec=/usr/bin/rvsdesktime
-   Terminal=false"
-   FILE_PATH="/etc/xdg/autostart/track-360.desktop"
-   echo "$DESKTOP_FILE_CONTENT" | sudo tee "$FILE_PATH" > /dev/null
-   ```
+Wayland still needs to be disabled by hand for screenshot capture to work (same as the `.deb` path's step 3 above) — that one still needs root and isn't automated for AppImage installs:
 
-3. Disable Wayland so `scrot` can capture the screen:
+```bash
+sudo nano /etc/gdm3/custom.conf
+# change (or add under [daemon]):
+#   WaylandEnable=false
+```
 
-   ```bash
-   sudo nano /etc/gdm3/custom.conf
-   # change (or add under [daemon]):
-   #   WaylandEnable=false
-   ```
+Then reboot.
 
-   Then reboot.
-
-Prefer the `.deb` package where possible — it does all three of these automatically.
+**Why use AppImage at all, given `.deb` is more automated:** only the AppImage format supports Track-360's auto-update mechanism (`electron-updater`) — a `.deb` install has to be manually re-downloaded and reinstalled for every new version. Use `.deb` for machines you'll update by hand (e.g. via your own device-management process); use `.AppImage` (plus the one-time `libfuse2` install) for machines that should pick up new versions automatically.

@@ -127,13 +127,13 @@ jobs:
           apt-get install -y ./dist/*.deb
 
       # Ubuntu 22.04+ dropped libfuse2 from the default install, which
-      # AppImage's runtime traditionally needs to mount itself - this is the
-      # single most common "AppImage won't even launch" report on current
-      # Ubuntu. Newer AppImageKit runtimes auto-fall-back to extract-and-run
-      # when FUSE isn't available, so this doesn't install libfuse2 and just
-      # checks the AppImage's own startup output for the classic failure
-      # message, to confirm electron-builder's bundled runtime actually has
-      # that fallback rather than assuming it.
+      # AppImage's runtime needs to mount itself. Confirmed (both on
+      # electron-builder 23.6.0 and after upgrading to 26.18.0, which ships a
+      # newer AppImage runtime) that there's no auto-fallback to
+      # extract-and-run here - it's a hard requirement. This is now a
+      # documented one-time prerequisite for AppImage users (see README's
+      # Linux install section) rather than something to fix in the build, so
+      # this check only warns - it doesn't fail the build.
       - name: Check AppImage still starts without libfuse2 installed
         run: |
           apt-get install -y --no-install-recommends xvfb
@@ -142,10 +142,10 @@ jobs:
           xvfb-run -a timeout 10 "$APPIMAGE_FILE" --no-sandbox > appimage-output.log 2>&1 || true
           cat appimage-output.log
           if grep -qi "AppImages require FUSE" appimage-output.log; then
-            echo "::error::AppImage needs libfuse2 and has no fallback on Ubuntu ${{ matrix.ubuntu_version }} - users on this version will see it fail to launch at all unless they manually install libfuse2."
-            exit 1
+            echo "::warning::AppImage needs libfuse2 on Ubuntu ${{ matrix.ubuntu_version }} (documented one-time prerequisite, see README) - not a build failure."
+          else
+            echo "No FUSE-related startup failure detected on Ubuntu ${{ matrix.ubuntu_version }}."
           fi
-          echo "No FUSE-related startup failure detected on Ubuntu ${{ matrix.ubuntu_version }}."
 
   build-macos:
     runs-on: macos-latest
