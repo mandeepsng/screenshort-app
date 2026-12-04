@@ -18,7 +18,7 @@
   "devDependencies": {
     "@electron/notarize": "^2.5.0",
     "electron": "^24.1.2",
-    "electron-builder": "^23.6.0",
+    "electron-builder": "^26.18.0",
     "electron-packager": "^17.1.1",
     "node-addon-api": "^7.0.0"
   },
