@@ -93,7 +93,7 @@
         "libxtst6",
         "libnss3",
         "scrot",
-        "policykit-1"
+        "policykit-1 | polkitd-pkexec | polkitd"
       ],
       "afterInstall": "build/linux/after-install.sh",
       "afterRemove": "build/linux/after-remove.sh"
