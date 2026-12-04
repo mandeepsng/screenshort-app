@@ -95,6 +95,58 @@ jobs:
             dist/*.deb
           if-no-files-found: error
 
+  # Smoke-tests that the .deb actually installs cleanly (all declared
+  # "depends" resolve via apt) on each Ubuntu release, instead of only
+  # finding out from a user's machine later (see the gconf2/libappindicator1
+  # incident this matrix exists to catch). Runs each version as a container
+  # on top of the ubuntu-latest runner rather than needing a matching
+  # runner-OS per version, since GitHub only hosts one Ubuntu runner image.
+  # 18.04 is intentionally excluded - it's EOL and its Docker Hub image's
+  # archive mirrors are gone, so `apt-get update` can't succeed there
+  # regardless of this app's own dependencies.
+  test-linux-install:
+    needs: build-linux
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu_version: ['22.04', '24.04', '26.04']
+    container:
+      image: ubuntu:${{ matrix.ubuntu_version }}
+    steps:
+      - name: Download Linux build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: track-360-linux
+          path: dist
+
+      - name: Install the .deb via apt and verify dependencies resolve
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y ./dist/*.deb
+
+      # Ubuntu 22.04+ dropped libfuse2 from the default install, which
+      # AppImage's runtime traditionally needs to mount itself - this is the
+      # single most common "AppImage won't even launch" report on current
+      # Ubuntu. Newer AppImageKit runtimes auto-fall-back to extract-and-run
+      # when FUSE isn't available, so this doesn't install libfuse2 and just
+      # checks the AppImage's own startup output for the classic failure
+      # message, to confirm electron-builder's bundled runtime actually has
+      # that fallback rather than assuming it.
+      - name: Check AppImage still starts without libfuse2 installed
+        run: |
+          apt-get install -y --no-install-recommends xvfb
+          APPIMAGE_FILE=$(ls ./dist/*.AppImage)
+          chmod +x "$APPIMAGE_FILE"
+          xvfb-run -a timeout 10 "$APPIMAGE_FILE" --no-sandbox > appimage-output.log 2>&1 || true
+          cat appimage-output.log
+          if grep -qi "AppImages require FUSE" appimage-output.log; then
+            echo "::error::AppImage needs libfuse2 and has no fallback on Ubuntu ${{ matrix.ubuntu_version }} - users on this version will see it fail to launch at all unless they manually install libfuse2."
+            exit 1
+          fi
+          echo "No FUSE-related startup failure detected on Ubuntu ${{ matrix.ubuntu_version }}."
+
   build-macos:
     runs-on: macos-latest
     steps:

@@ -92,9 +92,9 @@ Windows shown:
 - `timer.js` writes a per-minute entry `{time, date, idle, productive}` to `elapsedTime.log`, resets at day rollover, periodically uploads via `/api/timieline_store` (again, "timieline" typo).
 - This is a coarse timer, not per-application tracking.
 
-### 4.3 Website / active-window tracking ⚠️ (built but disabled)
-- `ActivityTracker.js` uses the `active-win` package to poll the foreground window and accumulate time per app/title — this is exactly "website tracking," but **it is never instantiated** — the `require` and the class usage are commented out in `main.js`. `data/tracking.json` in the repo is leftover output from when it apparently *did* run at some point.
-- If this feature is expected by the business, it needs to be re-enabled and tested, not assumed to be running.
+### 4.3 Website / active-window tracking ❌ (removed, Dec 2026)
+- Used to be `ActivityTracker.js` (the `active-win` package polling the foreground window per app/title) — it was never instantiated (the `require`/class usage were commented out in `main.js`), so the dead file, its commented call sites, and the `active-win` dependency were all deleted rather than left dormant. `data/tracking.json` in the repo is leftover output from when it apparently *did* run at some point.
+- If this feature is wanted again, it needs to be rebuilt (and would need the `x11-utils` package's `xprop`/`xwininfo` added to `build.deb.depends` for Linux, which `active-win` shells out to).
 
 ### 4.4 Idle-time detection ⚠️ (built three times, used zero times)
 - Three separate implementations exist: a compiled Windows exe (`main.cpp`→`main.exe`, using `GetLastInputInfo`), a Python script (`activity.py`, same approach via ctypes), and a `pyodide`-based JS/Python bridge. **None are called** — the one `setInterval(getIdleTime, ...)` call site is commented out.
@@ -157,7 +157,7 @@ Windows shown:
 4. Guard every `error.response.status` access with an `error.response?.status` check to stop secondary crashes on network failures.
 
 ### Do soon (correctness / product gap)
-5. Decide whether website/app-usage tracking (`ActivityTracker.js`, `active-win`) and idle detection should actually be running — right now they're fully built but dormant, which may not match what stakeholders believe the product does. Either wire them back in (and remove the two redundant idle-detection strategies, keeping one) or delete the dead code.
+5. ~~Decide whether website/app-usage tracking should run~~ — resolved Dec 2026: `ActivityTracker.js` and the `active-win` dependency were deleted (see §4.3). Idle detection (`main.exe`/Python/`powerMonitor` — three strategies) is still dormant and unresolved — either wire one in (removing the other two) or delete the dead code.
 6. Fix `npm start` (remove the `electron-forge` reference or add the dependency) and clean up unused dependencies (`accelerator`, `openai`, `node-addon-api`, `pyodide` if unused, `electron-packager`).
 7. Validate `dob`/`doj` date formats before the birthday/anniversary comparison instead of assuming a fixed string layout.
 8. Replace the hardcoded `"First Name"` placeholder bug in `renderer.js` with the real value.
@@ -184,6 +184,5 @@ Key files worth knowing, for future work:
 - `functions/auth.js` — canonical token/session read-write + upload helpers (the "real" ones; `functions/common.js` has an older/partial duplicate set).
 - `functions/timer.js` / `timer.js` (root) — screenshot interval randomization and elapsed-time logging respectively.
 - `config.js` + `env.json` — API base URLs.
-- `ActivityTracker.js` — active-window tracking (currently disabled).
 - `main.cpp` / `activity.py` / `listerner.py` — native/Python idle-time and input-listening helpers (currently unused).
 - `kill-electron.bat` / `kill-processes.js` — process-kill workaround for the non-closable main window.

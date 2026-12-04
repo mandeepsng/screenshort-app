@@ -276,14 +276,62 @@ function checkForUpdates() {
 // app update functionality end
 
 const timerFunc = require(functionPath)
-// const ActivityTracker = require("./ActivityTracker");
-
-// const activityTracker = new ActivityTracker( trackingPath, 2000);
-
-// activityTracker.init();
 
 const isWindows = process.platform === 'win32';
 const isLinux = process.platform === 'linux';
+
+// Linux has no package-manager postinstall hook for AppImage (unlike the
+// .deb's build/linux/after-install.sh, which only runs for .deb installs),
+// and Electron's own app.setLoginItemSettings() is a documented no-op on
+// Linux - so autostart and the scrot dependency check that the .deb gets via
+// its postinst script never happen for AppImage users at all. Doing it here
+// instead makes both installs behave the same, with nothing for the user to
+// run separately.
+function ensureLinuxSystemSetup() {
+  if (!isLinux) return;
+
+  // 1. Autostart entry - user-level (~/.config/autostart), so no root is
+  // needed and this works the same for both .deb and AppImage.
+  try {
+    const autostartDir = path.join(os.homedir(), '.config', 'autostart');
+    const autostartFile = path.join(autostartDir, 'track-360.desktop');
+    if (!fs.existsSync(autostartFile)) {
+      fs.mkdirSync(autostartDir, { recursive: true });
+      // process.env.APPIMAGE is set by the AppImage runtime to the AppImage's
+      // own path; .deb installs don't set it, so fall back to the binary name
+      // the .deb's postinst script already assumes (build/linux/after-install.sh).
+      const execPath = process.env.APPIMAGE || '/usr/bin/rvsdesktime';
+      fs.writeFileSync(
+        autostartFile,
+        `[Desktop Entry]\nType=Application\nName=Track-360\nExec=${execPath}\nTerminal=false\n`
+      );
+      console.log('Created Linux autostart entry at', autostartFile);
+    }
+  } catch (error) {
+    console.error('Failed to create Linux autostart entry:', error.message);
+  }
+
+  // 2. scrot is required for screenshot capture (see captureScreen()). The
+  // .deb's postinst self-heals this; AppImage has no such hook. Install it
+  // via a one-time GUI sudo prompt (pkexec) so the user doesn't have to open
+  // a terminal themselves.
+  exec('command -v scrot', (error) => {
+    if (!error) return; // already installed
+
+    console.log('scrot not found - prompting to install it');
+    exec('pkexec apt-get install -y scrot', (installError) => {
+      if (installError) {
+        console.error('Could not auto-install scrot:', installError.message);
+        dialog.showErrorBox(
+          'Missing dependency: scrot',
+          'Track-360 needs "scrot" installed to capture screenshots.\n\nPlease run:\n  sudo apt-get install scrot\n\nthen restart the app.'
+        );
+      } else {
+        console.log('scrot installed successfully');
+      }
+    });
+  });
+}
 
 let intervalId = null; // Define intervalId outside the function scope
 
@@ -873,6 +921,7 @@ console.log('User is ' + first_name);
     });
 
     app.whenReady().then(() => {
+      ensureLinuxSystemSetup();
       // createMenu();
       initializeTimer();
 

@@ -25,7 +25,6 @@
   "dependencies": {
     "@fontsource/pacifico": "^5.3.0",
     "accelerator": "^0.2.0",
-    "active-win": "^8.1.0",
     "axios": "^1.4.0",
     "buffer": "^6.0.3",
     "canvas-confetti": "^1.9.3",
@@ -89,13 +88,12 @@
     },
     "deb": {
       "depends": [
-        "gconf2",
-        "gconf-service",
         "libnotify4",
-        "libappindicator1",
+        "libappindicator3-1 | libayatana-appindicator3-1",
         "libxtst6",
         "libnss3",
-        "scrot"
+        "scrot",
+        "policykit-1"
       ],
       "afterInstall": "build/linux/after-install.sh",
       "afterRemove": "build/linux/after-remove.sh"

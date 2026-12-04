@@ -1,5 +1,5 @@
 [Unit]
-Description=Track-360 self-heal (autostart / Wayland / scrot)
+Description=Track-360 self-heal (autostart / Wayland / scrot / tray)
 After=network.target
 
 [Service]

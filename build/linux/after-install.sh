@@ -22,6 +22,7 @@ cat > "$FIX_SCRIPT" <<'FIXSCRIPT_EOF'
 #   - Wayland re-enabled in GDM3 (e.g. after a gdm3 package upgrade resets
 #     /etc/gdm3/custom.conf to its maintainer default)
 #   - scrot uninstalled
+#   - tray icon library (libappindicator) missing
 #
 # Run both once at install time and once at every subsequent boot (as root,
 # via the track-360-selfheal.service systemd unit - Wayland's on/off state is
@@ -91,13 +92,45 @@ if ! command -v scrot >/dev/null 2>&1; then
   fi
 fi
 
+# 5. Tray icon library (libappindicator) must be present for the menu-bar
+#    icon to render. The .deb's own dependency list already offers either
+#    package name via "libappindicator3-1 | libayatana-appindicator3-1" so
+#    apt picks whichever exists for this release at install time - but check
+#    again here in case it was later removed, or a manual `dpkg -i` (without
+#    apt) skipped dependency resolution entirely.
+if ! dpkg -s libappindicator3-1 >/dev/null 2>&1 && ! dpkg -s libayatana-appindicator3-1 >/dev/null 2>&1; then
+  # Ubuntu 20.04+/Debian 11+ ship libayatana-appindicator3-1; older releases
+  # (18.04 and earlier) only ever had libappindicator3-1. Pick by VERSION_ID
+  # instead of always trying the newer name first, so this doesn't fail on
+  # older LTS releases that genuinely don't have it.
+  INDICATOR_PKG="libayatana-appindicator3-1"
+  if [ -f /etc/os-release ]; then
+    . /etc/os-release
+    case "${ID:-}:${VERSION_ID:-}" in
+      ubuntu:14.*|ubuntu:16.*|ubuntu:18.*|debian:8|debian:9|debian:10)
+        INDICATOR_PKG="libappindicator3-1"
+        ;;
+    esac
+  fi
+  log "tray icon library missing - installing $INDICATOR_PKG for this OS version (${ID:-unknown} ${VERSION_ID:-?})"
+  if command -v apt-get >/dev/null 2>&1; then
+    if DEBIAN_FRONTEND=noninteractive apt-get install -y "$INDICATOR_PKG" >/tmp/track-360-selfheal-apt.log 2>&1; then
+      log "$INDICATOR_PKG installed successfully"
+    else
+      log "failed to install $INDICATOR_PKG automatically - see /tmp/track-360-selfheal-apt.log (apt may be locked; will retry at next boot)"
+    fi
+  else
+    log "apt-get not found - cannot auto-install $INDICATOR_PKG on this distro"
+  fi
+fi
+
 exit 0
 FIXSCRIPT_EOF
 chmod 755 "$FIX_SCRIPT"
 
 cat > "$SYSTEMD_DIR/track-360-selfheal.service" <<'EOF'
 [Unit]
-Description=Track-360 self-heal (autostart / Wayland / scrot)
+Description=Track-360 self-heal (autostart / Wayland / scrot / tray)
 After=network.target
 
 [Service]

@@ -18,12 +18,6 @@ let logFilePath = path.join(app.getPath('userData'), 'elapsedTime.log');
 const tempDir = app.getPath('temp');
 const appTempDir = path.join(tempDir, 'track-360');
 var timePath = path.join(appTempDir, 'time.json');
-var trackingPath = path.join(appTempDir, 'tracking.json');
-// const ActivityTracker = require("./ActivityTracker");
-
-// const activityTracker = new ActivityTracker( trackingPath, 2000);
-
-// activityTracker.init();
 
 // The timeline-upload call above already hits the server every minute, so the backend
 // piggybacks any pending leave notifications — and optionally a forced-update signal —
