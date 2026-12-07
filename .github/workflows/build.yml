@@ -1,11 +1,17 @@
 name: Build Track-360
 
 on:
+  # Only a version tag push builds automatically - a plain push to master no
+  # longer does. That used to mean two separate builds existed for the same
+  # version (one from the master push, a second from the tag push moments
+  # later) which aren't guaranteed to be byte-identical (fresh timestamps,
+  # electron download fetched again, etc.), so the release's installer and
+  # its checksum/signature metadata could end up mismatched depending on
+  # which build happened to be the one actually attached to the release.
+  # One trigger means exactly one build, and that same build is what gets
+  # drafted onto the tag's release - never a second, slightly different one.
   push:
-    branches: [master]
     tags: ['v*']
-  pull_request:
-    branches: [master]
   workflow_dispatch:
     inputs:
       publish:
@@ -40,13 +46,14 @@ jobs:
         run: npm ci
 
       # electron-builder's own "onTag" auto-detection of "was this triggered by a tag
-      # push" doesn't reliably work against GitHub Actions on this electron-builder
-      # version (23.6.0) — it silently built without publishing even on a real tag
-      # push with a matching version. Deciding this ourselves is explicit and doesn't
-      # depend on that detection: publish on a tag push, or when manually triggered
-      # with the "publish" checkbox on; a plain branch push, PR, or unchecked manual
-      # run just builds (releaseType: draft in package.json means even a publish here
-      # creates a draft, not a public release — someone still clicks "Publish" on it).
+      # push" wasn't reliable against GitHub Actions on an earlier electron-builder
+      # version - it silently built without publishing even on a real tag push with a
+      # matching version. Deciding this ourselves is explicit and doesn't depend on
+      # that detection: publish on a tag push (the workflow's only automatic trigger -
+      # see the top-level "on:"), or when manually triggered with the "publish"
+      # checkbox on; an unchecked manual run just builds (releaseType: draft in
+      # package.json means even a publish here creates a draft, not a public release -
+      # someone still clicks "Publish" on it).
       - name: Build Windows installer
         run: npm run build:win -- --publish ${{ (github.ref_type == 'tag' || github.event.inputs.publish == 'true') && 'always' || 'never' }}
         env:
