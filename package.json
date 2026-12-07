@@ -72,6 +72,9 @@
         }
       ]
     },
+    "portable": {
+      "artifactName": "${productName}_Portable_${version}.${ext}"
+    },
     "linux": {
       "target": [
         "AppImage",
