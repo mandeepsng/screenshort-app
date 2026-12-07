@@ -212,6 +212,20 @@ autoUpdater.on('download-progress', (progressObj) => {
   }
 });
 
+// The main window is created with closable: false (see createWindow()) so
+// users can't close it by hand - but quitAndInstall() first tries to close
+// every window the normal way, and that close request gets refused for the
+// same reason, so the app never actually exits and the installer can't
+// replace the running .exe/.AppImage. It downloads fine but silently never
+// installs. destroy() bypasses closable entirely (unlike close()), so force
+// every window shut right before quitAndInstall() instead of asking nicely.
+function forceCloseAllWindowsAndInstall() {
+  BrowserWindow.getAllWindows().forEach((w) => {
+    if (!w.isDestroyed()) w.destroy();
+  });
+  autoUpdater.quitAndInstall();
+}
+
 // manually install update
 autoUpdater.on('update-downloaded', (info) => {
   console.log('Update downloaded:', info);
@@ -221,7 +235,7 @@ autoUpdater.on('update-downloaded', (info) => {
     // required update — a short heads-up instead of a dialog the user could pick "Later" on,
     // then restart on its own (the whole point of "forced")
     LoginNotification('Update installed', 'A required update was installed. Restarting shortly to apply it.');
-    setTimeout(() => autoUpdater.quitAndInstall(), 5000);
+    setTimeout(forceCloseAllWindowsAndInstall, 5000);
     return;
   }
 
@@ -233,7 +247,7 @@ autoUpdater.on('update-downloaded', (info) => {
   };
 
   dialog.showMessageBox(dialogOpts).then((returnValue) => {
-    if (returnValue.response === 0) autoUpdater.quitAndInstall();
+    if (returnValue.response === 0) forceCloseAllWindowsAndInstall();
   });
 });
 
