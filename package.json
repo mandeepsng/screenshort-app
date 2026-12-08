@@ -11,7 +11,8 @@
     "build": "electron-builder",
     "build:win": "electron-builder build --win",
     "build:linux": "electron-builder build --linux",
-    "build:mac": "electron-builder build --mac"
+    "build:mac": "electron-builder build --mac",
+    "build:mas": "electron-builder build --mac mas"
   },
   "author": "Mandeep Singh <mandeep@rvsmedia.com>",
   "license": "ISC",
@@ -54,6 +55,13 @@
       "gatekeeperAssess": false,
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist"
+    },
+    "mas": {
+      "icon": "assets/icon.png",
+      "type": "distribution",
+      "entitlements": "build/entitlements.mas.plist",
+      "entitlementsInherit": "build/entitlements.mas.inherit.plist",
+      "provisioningProfile": "build/embedded.provisionprofile"
     },
     "afterSign": "build/notarize.js",
     "win": {

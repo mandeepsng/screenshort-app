@@ -100,6 +100,17 @@ ipcMain.handle('get-system-details', () => {
 
 autoUpdater.autoDownload = false;
 
+// Mac App Store builds run inside the App Sandbox and must use Apple's own
+// update mechanism — electron-updater can't reach GitHub releases from there,
+// so every call to it becomes a no-op on process.mas (set by Electron itself
+// only for mas-target builds).
+if (process.mas) {
+  autoUpdater.checkForUpdates = async () => {};
+  autoUpdater.checkForUpdatesAndNotify = async () => {};
+  autoUpdater.downloadUpdate = async () => {};
+  autoUpdater.quitAndInstall = () => {};
+}
+
 // A real progress bar window, shown while the update downloads, instead of the old
 // code which called dialog.showMessageBox() on every 'download-progress' tick —
 // that event fires many times per second, so it was stacking a new native dialog box
@@ -293,6 +304,7 @@ const timerFunc = require(functionPath)
 
 const isWindows = process.platform === 'win32';
 const isLinux = process.platform === 'linux';
+const isMac = process.platform === 'darwin';
 
 // Linux has no package-manager postinstall hook for AppImage (unlike the
 // .deb's build/linux/after-install.sh, which only runs for .deb installs),
@@ -1361,7 +1373,7 @@ function readUserData() {
       const delay = timerFunc.screenshort_time();
       intervalId = setInterval(() => {
         console.log('callscreenshort started delay....', delay);
-        if(isWindows){
+        if(isWindows || isMac){
           ipcMain.emit('capture-screenshot', 'Capture screenshot taken');
         }
         if(isLinux){
@@ -1741,7 +1753,7 @@ async function captureScreenshot() {
     //   title: 'image saved',
     //   message: filePath
     // };
-  
+
     // dialog.showMessageBox(dialogOpts);
   });
 }
