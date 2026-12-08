@@ -1,6 +1,6 @@
 {
   "name": "rvsdesktime",
-  "version": "2.0.10",
+  "version": "2.0.11",
   "description": "time tracking software",
   "main": "main.js",
   "scripts": {
