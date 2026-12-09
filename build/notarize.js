@@ -21,7 +21,7 @@ exports.default = async function notarizing(context) {
   console.log(`Notarizing ${appName}... this can take several minutes`);
 
   await notarize({
-    appBundleId: 'track360.rvsmedia.app',
+    appBundleId: 'track360.rvsmedia.com',
     appPath: `${appOutDir}/${appName}.app`,
     appleId: APPLE_ID,
     appleIdPassword: APPLE_APP_SPECIFIC_PASSWORD,

@@ -18,6 +18,10 @@ on:
         description: 'Publish a draft GitHub Release with this build? (installers only otherwise)'
         type: boolean
         default: false
+      upload_testflight:
+        description: 'Upload the Mac App Store build to TestFlight? (built but not uploaded otherwise)'
+        type: boolean
+        default: false
 
 # Cancel an older in-progress run on the same branch/tag when a new one starts.
 concurrency:
@@ -208,3 +212,73 @@ jobs:
           name: track-360-macos
           path: dist/*.dmg
           if-no-files-found: error
+
+  # Separate from build-macos above: this produces the sandboxed Mac App
+  # Store / TestFlight package (electron-builder's "mas" target), which
+  # needs its own "Apple Distribution" certificate + provisioning profile -
+  # neither is interchangeable with the "Developer ID" identity build-macos
+  # uses for the direct-download dmg. Skips cleanly (rather than failing)
+  # when MAS_CERTIFICATE_P12_BASE64 isn't configured yet.
+  build-mas:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check Mac App Store signing secrets
+        id: mas_signing_check
+        env:
+          CERT_B64: ${{ secrets.MAS_CERTIFICATE_P12_BASE64 }}
+        run: echo "configured=$([ -n \"$CERT_B64\" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Import Mac App Store distribution certificate
+        if: steps.mas_signing_check.outputs.configured == 'true'
+        uses: apple-actions/import-codesign-certs@v3
+        with:
+          p12-file-base64: ${{ secrets.MAS_CERTIFICATE_P12_BASE64 }}
+          p12-password: ${{ secrets.MAS_CERTIFICATE_PASSWORD }}
+
+      - name: Install provisioning profile
+        if: steps.mas_signing_check.outputs.configured == 'true'
+        run: echo "${{ secrets.MAS_PROVISIONING_PROFILE_BASE64 }}" | base64 --decode > build/embedded.provisionprofile
+
+      - name: Build Mac App Store package
+        if: steps.mas_signing_check.outputs.configured == 'true'
+        run: npm run build:mas
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Locate built .pkg
+        if: steps.mas_signing_check.outputs.configured == 'true'
+        id: find_pkg
+        run: echo "path=$(find dist -name '*.pkg' | head -n 1)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload .pkg build artifact
+        if: steps.mas_signing_check.outputs.configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: track-360-mas
+          path: ${{ steps.find_pkg.outputs.path }}
+          if-no-files-found: error
+
+      # Gated behind the manual "upload_testflight" input (see the top-level
+      # "on:" block) rather than running on every tag push - each upload
+      # consumes an App Store Connect build slot, so this stays opt-in until
+      # the signing/profile setup is confirmed working.
+      - name: Upload build to TestFlight
+        if: steps.mas_signing_check.outputs.configured == 'true' && github.event.inputs.upload_testflight == 'true'
+        uses: apple-actions/upload-testflight-build@v1
+        with:
+          app-path: ${{ steps.find_pkg.outputs.path }}
+          api-key-id: ${{ secrets.APPSTORE_API_KEY_ID }}
+          issuer-id: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+          api-private-key: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}

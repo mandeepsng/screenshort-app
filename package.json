@@ -39,7 +39,7 @@
     "three": "^0.187.0"
   },
   "build": {
-    "appId": "track360.rvsmedia.app",
+    "appId": "track360.rvsmedia.com",
     "productName": "Track-360",
     "copyright": "Copyright © 2024 by RVS Media",
     "asar": false,
@@ -48,7 +48,8 @@
     },
     "mac": {
       "target": [
-        "dmg"
+        "dmg",
+        "zip"
       ],
       "icon": "assets/icon.png",
       "hardenedRuntime": true,
