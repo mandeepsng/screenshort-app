@@ -41,7 +41,7 @@
   "build": {
     "appId": "track360.rvsmedia.com",
     "productName": "Track-360",
-    "copyright": "Copyright © 2024 by RVS Media",
+    "copyright": "Copyright © 2027 by RVS Media",
     "asar": false,
     "directories": {
       "output": "dist"
